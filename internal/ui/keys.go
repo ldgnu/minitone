@@ -42,6 +42,8 @@ const (
 	actHelp          action = "help"
 	actHelpKey       action = "help-key"
 	actRescan        action = "rescan"
+	actApple         action = "apple"
+	actPlayer        action = "player"
 	actQuit          action = "quit"
 )
 
@@ -82,6 +84,8 @@ type KeyMap struct {
 	Repeat    binding
 	Shuffle   binding
 	Rescan    binding
+	Apple     binding
+	Player    binding
 
 	// browse-mode single-key actions
 	Enqueue    binding
@@ -126,6 +130,8 @@ func NewKeyMap() KeyMap {
 		Repeat:  binding{"ctrl+r", "repeat"},
 		Shuffle: binding{"ctrl+u", "shuffle"},
 		Rescan:  binding{"ctrl+s", "rescan library"},
+		Apple:   binding{"ctrl+a", "apple music"},
+		Player:  binding{"ctrl+b", "big player"},
 
 		Enqueue:    binding{"a", "add to queue"},
 		EnqueueAll: binding{"A", "add all results"},
@@ -184,6 +190,8 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Mute, "mute")
 	set(&k.Stop, "stop")
 	set(&k.Rescan, "rescan")
+	set(&k.Apple, "apple")
+	set(&k.Player, "player")
 }
 
 // resolve maps a key name to an action, using the configured bindings.
@@ -213,6 +221,8 @@ func (k KeyMap) resolve(key string) action {
 		{k.Repeat, actCycleRepeat},
 		{k.Shuffle, actToggleShuffle},
 		{k.Rescan, actRescan},
+		{k.Apple, actApple},
+		{k.Player, actPlayer},
 	}
 	for _, p := range pairs {
 		if p.b.key == key {
@@ -261,6 +271,10 @@ func (m Model) hintsFor() []hint {
 		return m.noticeHints()
 	}
 
+	if m.appleSelected() && m.appleOK != nil && m.appleOK() {
+		return m.appleHints()
+	}
+
 	switch m.focus {
 	case FocusSearch:
 		var h []hint
@@ -292,6 +306,14 @@ func (m Model) hintsFor() []hint {
 func (m Model) panelHints() []hint {
 	k := m.keys
 	switch m.panel {
+	case PanelPlayer:
+		return []hint{
+			{k.Space.key, "pause"},
+			{k.NextKey.key, "next"},
+			{k.Left.key, "seek"},
+			{k.Plus.key, "volume"},
+			{k.Esc.key, "close"},
+		}
 	case PanelQueue:
 		return []hint{
 			{k.Enter.key, "play"},
@@ -407,6 +429,8 @@ func (m Model) helpRows() []helpRow {
 		{k.Repeat.key, "repeat off → all → one"},
 
 		{"── library ──", ""},
+		{k.Apple.key, "connect Apple Music / sign in"},
+		{k.Player.key, "big player + spectrum"},
 		{k.Library.key, "browse local library"},
 		{k.Playlists.key, "playlists (taste + weekly)"},
 		{k.Rescan.key, "rescan library"},

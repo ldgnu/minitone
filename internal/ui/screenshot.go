@@ -16,7 +16,7 @@ import (
 var Scenarios = []string{
 	"welcome", "search", "playing", "queue", "favorites",
 	"history", "library", "playlists", "details", "help", "video",
-	"searching", "error", "compact", "narrow",
+	"searching", "error", "compact", "narrow", "bigplayer", "apple",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -172,6 +172,59 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		playls.Upsert(store.Playlist{ID: "taste-hardcore", Name: "❤ hardcore", Kind: store.PlaylistTaste, Query: "hardcore", AutoRefresh: true, Tracks: []models.Song{yt("Fuck the System", "Angerfist", 300, 320), yt("Uptempo Anthem", "Miss K8", 280, 320)}})
 		playls.Upsert(store.Playlist{ID: "weekly-new", Name: "✨ Novedades semanales", Kind: store.PlaylistWeekly, Query: "hardcore uptempo new music", AutoRefresh: true, Tracks: []models.Song{yt("New Kick Order", "Rebelion", 240, 320)}})
 		m.panel = PanelPlaylists
+
+	case "bigplayer":
+		p.SetPreview("Instant Crush", "Daft Punk & Julian Casablancas", "Random Access Memories", "apple", 137, 337, 60)
+		m.lastSong = models.Song{
+			ID: "apple:617154362", Source: models.SourceApple, SourceID: "617154362",
+			Kind: "song", Title: "Instant Crush", Artist: "Daft Punk & Julian Casablancas",
+			Album: "Random Access Memories", Duration: 337,
+			Thumbnail: "https://is1-ssl.mzstatic.com/image/thumb/x/{w}x{h}bb.jpg",
+		}
+		for _, s := range []models.Song{
+			{Source: models.SourceApple, Title: "Get Lucky", Artist: "Daft Punk", Duration: 369},
+			{Source: models.SourceApple, Title: "One More Time", Artist: "Daft Punk", Duration: 320},
+			{Source: models.SourceApple, Title: "Around the World", Artist: "Daft Punk", Duration: 429},
+			{Source: models.SourceApple, Title: "Starboy", Artist: "The Weeknd", Duration: 230},
+		} {
+			q.Add(s)
+		}
+		q.SetCursor(0)
+		m.panel = PanelPlayer
+		m.focus = FocusList
+		// A still-life spectrum: five bars up, a dip, then the top end.
+		for i := range m.bars {
+			v := float32(0.15)
+			switch {
+			case i < 8:
+				v = 0.85
+			case i < 20:
+				v = 0.45
+			case i < 34:
+				v = 0.65
+			case i < 50:
+				v = 0.3
+			case i < 70:
+				v = 0.5
+			}
+			m.bars[i] = v
+		}
+
+	case "apple":
+		m.sources = append(m.sources, search.Source{Name: search.SourceApple, Enabled: true})
+		m.search.restrict = "apple"
+		m.apple.groups = AppleGroups{
+			Songs: []models.Song{
+				{Source: models.SourceApple, Kind: "song", Title: "Instant Crush", Artist: "Daft Punk", Album: "Random Access Memories", Duration: 337},
+				{Source: models.SourceApple, Kind: "song", Title: "Get Lucky", Artist: "Daft Punk", Album: "Random Access Memories", Duration: 369},
+				{Source: models.SourceApple, Kind: "song", Title: "One More Time", Artist: "Daft Punk", Album: "Discovery", Duration: 320},
+			},
+			Liked: []models.Song{
+				{Source: models.SourceApple, Kind: "song", Title: "Around the World", Artist: "Daft Punk", Album: "Homework", Duration: 429},
+			},
+		}
+		m.apple.loading = false
+		m.focus = FocusList
 
 	case "details":
 		m.details = yt("lofi hip hop radio 📚 - beats to relax/study to", "Lofi Girl", 0, 0)

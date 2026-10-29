@@ -68,6 +68,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case appleConnectMsg:
+		return m.applyAppleConnect(msg)
+	case spectrumTickMsg:
+		m.drainSpectrum()
+		return m, m.spectrumTick()
+	case appleGroupsMsg:
+		return m.applyAppleGroups(msg)
+	case appleTracksMsg:
+		return m.applyAppleTracks(msg)
 	case playOKMsg:
 		return m.onPlayOK(msg)
 
@@ -296,6 +305,14 @@ func (m Model) resolveAndPlay(song models.Song) tea.Cmd {
 		var err error
 
 		switch song.Source {
+		case models.SourceApple:
+			// Nothing to resolve: MusicKit gets a catalogue id and plays the
+			// encrypted stream itself. Handing mpv a URL here is impossible —
+			// Apple only serves Widevine HLS.
+			if err := p.PlaySong(song); err != nil {
+				return playErrMsg{err: err, token: token}
+			}
+			return playOKMsg{song: song, token: token}
 		case models.SourceYouTube:
 			if yt == nil {
 				return playErrMsg{err: fmt.Errorf("YouTube client unavailable"), token: token}
@@ -330,7 +347,9 @@ func (m Model) resolveAndPlay(song models.Song) tea.Cmd {
 			}
 		}
 
-		if err := p.Play(streamURL, song.Title, song.Artist, song.Album, string(song.Source)); err != nil {
+		resolved := song
+		resolved.URL = streamURL
+		if err := p.PlaySong(resolved); err != nil {
 			return playErrMsg{err: err, token: token}
 		}
 		return playOKMsg{song: song, token: token}
@@ -422,7 +441,7 @@ func (m *Model) playFromPanel(song models.Song) tea.Cmd {
 // ── searching ───────────────────────────────────────────────────────────────
 
 // triggerSearch applies the current query and starts a debounced search.
-func (m *Model) triggerSearch() {
+func (m *Model) triggerSearch() tea.Cmd {
 	src, term := search.ParseQuery(m.search.query)
 	m.search.term = term
 	m.search.source = src
@@ -438,7 +457,19 @@ func (m *Model) triggerSearch() {
 			m.sm.Cancel()
 		}
 		m.notice = notice{}
-		return
+		return nil
+	}
+
+	// The Apple shelf is not a source inside the fan-out: its six tabs cannot
+	// be expressed as one list of songs, so it refreshes itself and the manager
+	// is left out of it entirely.
+	if m.appleSelected() {
+		if m.sm != nil {
+			m.sm.Cancel()
+		}
+		m.search.reset()
+		m.search.term = term
+		return m.refreshApple(term)
 	}
 
 	m.search.reset()
@@ -465,6 +496,7 @@ func (m *Model) triggerSearch() {
 		}
 		m.sm.Search(term)
 	}
+	return nil
 }
 
 // retrySearch re-runs the last query immediately (no debounce).
@@ -901,10 +933,47 @@ func (m *Model) clearQueue() {
 	m.notice = okNotice(fmt.Sprintf("queue cleared (%d tracks)", n), "", "")
 }
 
+// appleConnectMsg is the result of the explicit connect action (ctrl+a).
+type appleConnectMsg struct{ err error }
+
+// connectApple starts the Apple engine from the keyboard.
+//
+// Why this exists instead of connecting behind the first Apple search: the
+// engine can put a browser window on screen to sign in, and a window that
+// appears because you typed a word is startling. Pressing ctrl+a is consent.
+func (m *Model) connectApple() tea.Cmd {
+	if m.appleConnect == nil {
+		m.notice = warnNotice("Apple Music is disabled", "set \"apple_music\": true in config.json", "")
+		return nil
+	}
+	if m.appleOK != nil && m.appleOK() {
+		m.notice = okNotice("Apple Music is already connected", "search with tab: Apple Music", "")
+		return nil
+	}
+	fn := m.appleConnect
+	m.notice = infoNotice("connecting Apple Music…", "a browser window may open to sign in", "")
+	return func() tea.Msg {
+		return appleConnectMsg{err: fn(nil)}
+	}
+}
+
+func (m Model) applyAppleConnect(msg appleConnectMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		m.notice = warnNotice("Apple Music did not connect", errText(msg.err), "")
+		return m, nil
+	}
+	m.notice = okNotice("Apple Music connected", "tab to Apple Music and search", "")
+	// A search that already failed for want of a session is worth rerunning.
+	if m.search.lastQuery != "" && strings.EqualFold(m.search.restrict, "apple") {
+		return m, m.retrySearch()
+	}
+	return m, nil
+}
+
 // cycleSource advances the source selector and restricts the search.
-func (m *Model) cycleSource(delta int) {
+func (m *Model) cycleSource(delta int) tea.Cmd {
 	if len(m.sources) == 0 {
-		return
+		return nil
 	}
 	names := make([]string, 0, len(m.sources)+1)
 	names = append(names, "all")
@@ -926,7 +995,19 @@ func (m *Model) cycleSource(delta int) {
 	} else if m.sm != nil {
 		m.sm.RestrictTo(nil)
 	}
+	if strings.EqualFold(m.search.restrict, "apple") {
+		if m.appleOK == nil || !m.appleOK() {
+			// Land them on the action instead of on an empty shelf.
+			m.notice = warnNotice("Apple Music is not connected", m.keys.Apple.key+" to sign in", "")
+			return nil
+		}
+		// Entering the shelf refreshes it: liked and new are the account's own
+		// and are not part of any search.
+		m.focus = FocusList
+		return m.refreshApple(m.search.term)
+	}
 	m.notice = okNotice("source: "+m.sourceLabel(m.search.restrict), "", "")
+	return nil
 }
 
 func (m Model) sourceLabel(key string) string {

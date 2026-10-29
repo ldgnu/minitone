@@ -7,24 +7,31 @@ const (
 	SourceRadio     SourceType = "radio"
 	SourceNavidrome SourceType = "navidrome"
 	SourceLocal     SourceType = "local"
+	// SourceApple plays through Apple's own MusicKit player inside a hidden
+	// Chromium: there is no stream URL, only a catalogue id. See
+	// internal/engine/apple for why (Widevine).
+	SourceApple SourceType = "apple"
 )
 
 type Song struct {
-	ID        string     `json:"id"`
-	Source    SourceType `json:"source"`
-	SourceID  string     `json:"source_id,omitempty"`
-	Title     string     `json:"title"`
-	Artist    string     `json:"artist,omitempty"`
-	Album     string     `json:"album,omitempty"`
-	Duration  int        `json:"duration,omitempty"`
-	URL       string     `json:"url,omitempty"`
-	Thumbnail string     `json:"thumbnail,omitempty"`
-	Bitrate   int        `json:"bitrate,omitempty"`
-	Format    string     `json:"format,omitempty"`
-	FilePath  string     `json:"file_path,omitempty"`
-	Score     float64    `json:"-"`
-	Genre     string     `json:"genre,omitempty"`
-	Year      int        `json:"year,omitempty"`
+	ID       string     `json:"id"`
+	Source   SourceType `json:"source"`
+	SourceID string     `json:"source_id,omitempty"`
+	// Kind is what SourceID points at, for sources where a catalogue id means
+	// different things: Apple Music uses "song", "album" or "playlist".
+	Kind      string  `json:"kind,omitempty"`
+	Title     string  `json:"title"`
+	Artist    string  `json:"artist,omitempty"`
+	Album     string  `json:"album,omitempty"`
+	Duration  int     `json:"duration,omitempty"`
+	URL       string  `json:"url,omitempty"`
+	Thumbnail string  `json:"thumbnail,omitempty"`
+	Bitrate   int     `json:"bitrate,omitempty"`
+	Format    string  `json:"format,omitempty"`
+	FilePath  string  `json:"file_path,omitempty"`
+	Score     float64 `json:"-"`
+	Genre     string  `json:"genre,omitempty"`
+	Year      int     `json:"year,omitempty"`
 
 	// AddedAt is when the file was added/modified on disk (unix seconds).
 	// Only local library songs set it; it powers "recently added".

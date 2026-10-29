@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/ldgnu/minitone/internal/app"
+	"github.com/ldgnu/minitone/internal/config"
+	"github.com/ldgnu/minitone/internal/source/apple"
 	"github.com/ldgnu/minitone/internal/ui"
 )
 
@@ -24,6 +26,28 @@ func main() {
 				os.Exit(2)
 			}
 			app.ImportPlaylist(os.Args[2], joinArgs(os.Args[3:]))
+			return
+		case "--apple-login":
+			// Connects the hidden browser. If there is no session yet, Connect
+			// opens a visible music.apple.com window and waits for the sign-in,
+			// so this is the one-time setup step for the Apple Music source.
+			cfg := config.Load()
+			fmt.Fprintln(os.Stderr, "minitone: connecting Apple Music…")
+			c, err := apple.New(cfg.AppleProfile, func(msg string) {
+				fmt.Fprintf(os.Stderr, "minitone: %s\n", msg)
+			})
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "minitone: apple music: %v\n", err)
+				os.Exit(1)
+			}
+			st := c.Snapshot()
+			if !st.Authed {
+				fmt.Fprintln(os.Stderr, "minitone: the session did not stick — run it again")
+				c.Close()
+				os.Exit(1)
+			}
+			fmt.Fprintln(os.Stderr, "minitone: Apple Music connected")
+			c.Close()
 			return
 		case "--screenshot":
 			// --screenshot <scenario> [w] [h] [theme]
@@ -66,9 +90,12 @@ Usage:
   minitone --version    print version
   minitone --import-playlist <youtube-URL> [name]
                         import a public YouTube playlist into Playlists
+  minitone --apple-login
+                        connect Apple Music once (opens a login window)
   minitone --help       this help
 
-Sources: YouTube, Radio Browser, Navidrome, local library, favorites, playlists.
+Sources: YouTube, Radio Browser, Navidrome, Apple Music, local library,
+         favorites, playlists.
 
 Config: ~/.config/minitone/config.json
           taste_genres: ["hardcore","uptempo"]  (your Apple Music reference)

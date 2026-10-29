@@ -660,7 +660,7 @@ func TestSearchStreamsAndMergesSources(t *testing.T) {
 	}
 
 	// Everything answered.
-	for _, src := range []string{search.SourceNavidrome, search.SourceLibrary, search.SourceFavorites} {
+	for _, src := range []string{search.SourceNavidrome, search.SourceApple, search.SourceLibrary, search.SourceFavorites} {
 		m.applySearchEvent(search.Event{Query: "lofi", Source: src, Done: true})
 	}
 	if m.search.running {

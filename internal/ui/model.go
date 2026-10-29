@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"image"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/ldgnu/minitone/internal/source/library"
 	"github.com/ldgnu/minitone/internal/source/navidrome"
 	"github.com/ldgnu/minitone/internal/source/youtube"
+	"github.com/ldgnu/minitone/internal/spectrum"
 	"github.com/ldgnu/minitone/internal/store"
 )
 
@@ -48,6 +50,8 @@ const (
 	PanelPlaylists
 	PanelDetails
 	PanelHelp
+	// PanelPlayer is the big player: cover, transport, queue and spectrum.
+	PanelPlayer
 )
 
 func (p Panel) String() string {
@@ -189,7 +193,7 @@ type Model struct {
 	// (where n/p/space would turn into typed characters).
 	focusBeforePanel Focus
 
-	player  *player.Player
+	player  player.Controller
 	sm      SearchRunner
 	favs    *store.Favorites
 	hist    *store.History
@@ -210,6 +214,15 @@ type Model struct {
 	// playToken identifies the current "play this" request; stale resolve
 	// results are discarded when they come back.
 	playToken playToken
+
+	appleOK      func() bool
+	appleConnect func(status func(string)) error
+	spec         <-chan [spectrum.BANDS]float32
+	bars         [spectrum.BANDS]float32
+
+	appleGroups func(ctx context.Context, term string) (AppleGroups, error)
+	appleTracks func(ctx context.Context, kind, id string) ([]models.Song, error)
+	apple       appleState
 
 	youtubeClient   *youtube.Client
 	navidromeClient *navidrome.Client
@@ -268,21 +281,36 @@ type SearchRunner interface {
 // the UI must render (and explain itself) with no player, no search manager
 // and no sources at all.
 type Deps struct {
-	Player   *player.Player
-	Queue    *queue.Queue
-	Search   SearchRunner
-	YouTube  *youtube.Client
-	Nav      *navidrome.Client
-	Library  *library.Scanner
-	Favs     *store.Favorites
-	History  *store.History
+	Player    player.Controller
+	Queue     *queue.Queue
+	Search    SearchRunner
+	YouTube   *youtube.Client
+	Nav       *navidrome.Client
+	Library   *library.Scanner
+	Favs      *store.Favorites
+	History   *store.History
 	Playlists *store.Playlists
-	Session  *store.SessionStore
-	Theme    string
-	Debounce int
-	Restore  bool
+	Session   *store.SessionStore
+	Theme     string
+	Debounce  int
+	Restore   bool
 	// Keys overrides the default bindings (from config keybindings).
 	Keys *KeyMap
+
+	// AppleConnected reports whether the Apple Music engine is up, and
+	// AppleConnect starts it (blocking, possibly behind a sign-in window).
+	// Both are nil when the source is disabled in the config.
+	AppleConnected func() bool
+	AppleConnect   func(status func(string)) error
+
+	// Spectrum is the live audio feed for the big player. Nil when no audio
+	// server is listening, in which case the bars simply never appear.
+	Spectrum <-chan [spectrum.BANDS]float32
+
+	// AppleGroups fills the Apple shelves, and AppleTracks the track list of an
+	// album or playlist. Nil when Apple Music is disabled.
+	AppleGroups func(ctx context.Context, term string) (AppleGroups, error)
+	AppleTracks func(ctx context.Context, kind, id string) ([]models.Song, error)
 }
 
 func New(d Deps) Model {
@@ -353,6 +381,11 @@ func New(d Deps) Model {
 		youtubeClient:    d.YouTube,
 		navidromeClient:  d.Nav,
 		libraryScanner:   d.Library,
+		appleOK:          d.AppleConnected,
+		appleConnect:     d.AppleConnect,
+		spec:             d.Spectrum,
+		appleGroups:      d.AppleGroups,
+		appleTracks:      d.AppleTracks,
 		themeIdx:         ThemeIndex(d.Theme),
 		keys:             NewKeyMap(),
 		restoreSessionOn: d.Restore,

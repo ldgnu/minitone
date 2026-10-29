@@ -248,6 +248,8 @@ func (m Model) renderSearch() string {
 
 func (m Model) renderBody(h int) string {
 	switch m.panel {
+	case PanelPlayer:
+		return m.renderPlayerPanel(m.width, h)
 	case PanelQueue:
 		return m.renderQueuePanel(m.width, h)
 	case PanelFavorites:
@@ -272,6 +274,9 @@ func (m Model) renderBody(h int) string {
 // The active group scrolls with the cursor so a long result set never hides
 // the highlighted track below the fold.
 func (m Model) renderResults(w, h int) string {
+	if m.appleSelected() {
+		return m.renderAppleResults(w, h)
+	}
 	groups := m.search.groups()
 
 	if len(groups) == 0 {

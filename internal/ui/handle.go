@@ -56,6 +56,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	if m.focus == FocusList {
+		if m.appleSelected() {
+			if mv, cmd, ok := m.handleAppleKey(key); ok {
+				return mv, cmd
+			}
+		}
 		return m.handleListKey(key)
 	}
 	return m, m.handleSearchKey(key)
@@ -143,6 +148,15 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 	case actToggleShuffle:
 		m.toggleShuffle()
 		return true, nil, false
+	case actApple:
+		return true, m.connectApple(), false
+	case actPlayer:
+		if m.panel == PanelPlayer {
+			m.panel = PanelNone
+			m.focus = m.focusBeforePanel
+			return true, nil, false
+		}
+		return true, m.openPlayer(), false
 	case actRescan:
 		m.startScanCmd()
 		return true, nil, false
@@ -152,11 +166,9 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 	case k.Enter.key:
 		return true, m.enterCmd(), false
 	case k.Tab.key:
-		m.tab()
-		return true, nil, false
+		return true, m.tab(), false
 	case "shift+tab":
-		m.shiftTab()
-		return true, nil, false
+		return true, m.shiftTab(), false
 	case "up":
 		m.focus = FocusList
 		m.moveCursor(-1)
@@ -319,26 +331,24 @@ func (m *Model) clearSearch() {
 // handleSearchKey: printable keys extend the query, backspace shortens it.
 func (m *Model) handleSearchKey(key string) tea.Cmd {
 	if key == backspaceKey {
-		m.backspace()
-		return nil
+		return m.backspace()
 	}
 	if !isPrintable(key) {
 		return nil
 	}
 	m.focus = FocusSearch
 	m.search.query += key
-	m.triggerSearch()
-	return nil
+	return m.triggerSearch()
 }
 
 // backspace removes the last character of the query and re-searches.
-func (m *Model) backspace() {
+func (m *Model) backspace() tea.Cmd {
 	if m.search.query == "" {
-		return
+		return nil
 	}
 	r := []rune(m.search.query)
 	m.search.query = string(r[:len(r)-1])
-	m.triggerSearch()
+	return m.triggerSearch()
 }
 
 // handleListKey: navigation plus the single-key actions.
@@ -398,8 +408,7 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 	if isPrintable(key) {
 		m.focus = FocusSearch
 		m.search.query += key
-		m.triggerSearch()
-		return m, nil
+		return m, m.triggerSearch()
 	}
 	return m, nil
 }
@@ -438,35 +447,35 @@ func (m *Model) moveQueueItem(delta int) {
 //  3. with a single (or no) group, cycle the source filter.
 //
 // Step 1 matters: tab must always be a predictable "move into the results".
-func (m *Model) tab() {
+func (m *Model) tab() tea.Cmd {
 	groups := m.search.groups()
 	if m.focus == FocusSearch && len(groups) > 0 {
 		m.focus = FocusList
 		if m.search.group >= len(groups) {
 			m.search.group = 0
 		}
-		return
+		return nil
 	}
 	if len(groups) > 1 {
 		m.search.group = (m.search.group + 1) % len(groups)
 		m.search.cursor = 0
 		m.focus = FocusList
-		return
+		return nil
 	}
-	m.cycleSource(1)
+	return m.cycleSource(1)
 }
 
-func (m *Model) shiftTab() {
+func (m *Model) shiftTab() tea.Cmd {
 	groups := m.search.groups()
 	if m.focus == FocusSearch && len(groups) > 0 {
 		m.focus = FocusList
-		return
+		return nil
 	}
 	if len(groups) > 1 {
 		m.search.group = (m.search.group - 1 + len(groups)) % len(groups)
 		m.search.cursor = 0
 		m.focus = FocusList
-		return
+		return nil
 	}
-	m.cycleSource(-1)
+	return m.cycleSource(-1)
 }

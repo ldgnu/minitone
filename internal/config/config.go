@@ -49,6 +49,16 @@ type Config struct {
 
 	// WeeklyRefreshDays controls how often auto playlists refresh (default 7).
 	WeeklyRefreshDays int `json:"weekly_refresh_days,omitempty"`
+
+	// AppleMusic enables the Apple Music catalogue as a source (default true).
+	// The engine behind it is only started on the first Apple search, so a
+	// library-only session never pays for it.
+	AppleMusic bool `json:"apple_music"`
+
+	// AppleProfile is the Chromium profile that holds the Apple session. It
+	// belongs to minitone, not to amtui or any other client: one profile, one
+	// owner, or Chromium's profile lock turns into a mystery.
+	AppleProfile string `json:"apple_profile,omitempty"`
 }
 
 func configPath() string {
@@ -69,6 +79,7 @@ func Load() *Config {
 		RestoreSession:   true,
 		DefaultSource:    "all",
 		SearchDebounceMs: 300,
+		AppleMusic:       true,
 	}
 
 	if p := configPath(); p != "" {
@@ -147,6 +158,11 @@ func (c *Config) normalize() {
 	}
 	if c.WeeklyRefreshDays <= 0 {
 		c.WeeklyRefreshDays = 7
+	}
+	if c.AppleProfile == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			c.AppleProfile = filepath.Join(home, ".config", "minitone", "apple")
+		}
 	}
 }
 

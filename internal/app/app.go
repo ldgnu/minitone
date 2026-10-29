@@ -17,6 +17,7 @@ import (
 	navSrc "github.com/ldgnu/minitone/internal/source/navidrome"
 	"github.com/ldgnu/minitone/internal/source/radio"
 	"github.com/ldgnu/minitone/internal/source/youtube"
+	"github.com/ldgnu/minitone/internal/spectrum"
 	"github.com/ldgnu/minitone/internal/store"
 	"github.com/ldgnu/minitone/internal/subsonic"
 	"github.com/ldgnu/minitone/internal/ui"
@@ -28,10 +29,17 @@ var Version = "0.4.0"
 type App struct {
 	cfg    *config.Config
 	player *player.Player
-	queue  *queue.Queue
-	sm     *search.Manager
-	model  ui.Model
-	closed bool
+	// router is what the UI drives: mpv for local/YouTube/radio, MusicKit for
+	// Apple. player stays here because only the owner closes mpv.
+	router player.Controller
+	// specCancel stops the spectrum recorder; without it the PulseAudio stream
+	// outlives the TUI.
+	specCancel context.CancelFunc
+	apple      *appleSource
+	queue      *queue.Queue
+	sm         *search.Manager
+	model      ui.Model
+	closed     bool
 }
 
 // New wires every collaborator together.
@@ -69,6 +77,26 @@ func New() *App {
 	if err := p.Start(); err != nil && err != player.ErrNotInstalled {
 		fmt.Fprintf(os.Stderr, "minitone: player: %v\n", err)
 	}
+
+	// Apple Music is connected lazily: constructing this costs nothing, and the
+	// hidden Chromium only starts when an Apple result is actually searched or
+	// played. See internal/app/apple.go.
+	var ap *appleSource
+	if cfg.AppleMusic {
+		ap = newAppleSource(cfg.AppleProfile)
+	}
+	router := player.NewRouter(p, ap)
+
+	// The spectrum listens to the sink monitor rather than being told what is
+	// playing, so it works for mpv and MusicKit alike. No audio server simply
+	// means no bars.
+	specCtx, specCancel := context.WithCancel(context.Background())
+	var spec <-chan [spectrum.BANDS]float32
+	if ch, err := spectrum.Start(specCtx); err == nil {
+		spec = ch
+	} else {
+		specCancel()
+	}
 	if player.Available() {
 		p.Start()
 	}
@@ -99,6 +127,11 @@ func New() *App {
 			return nd.SearchContext(ctx, query, limit)
 		}))
 	}
+	if ap != nil {
+		sm.AddSearcher(search.NewSearcher(search.SourceApple, func(ctx context.Context, query string, limit int) ([]models.Song, error) {
+			return ap.SearchContext(ctx, query, limit)
+		}))
+	}
 	sm.AddSearcher(search.NewSearcher(search.SourceLibrary, func(ctx context.Context, query string, limit int) ([]models.Song, error) {
 		return ls.SearchContext(ctx, query, limit)
 	}))
@@ -115,20 +148,50 @@ func New() *App {
 	}
 
 	m := ui.New(ui.Deps{
-		Player:   p,
-		Queue:    q,
-		Search:   sm,
-		YouTube:  yt,
-		Nav:      nd,
-		Library:  ls,
-		Favs:     favs,
-		History:  hist,
+		Player:    router,
+		Queue:     q,
+		Search:    sm,
+		YouTube:   yt,
+		Nav:       nd,
+		Library:   ls,
+		Favs:      favs,
+		History:   hist,
 		Playlists: playls,
-		Session:  session,
-		Theme:    cfg.Theme,
-		Debounce: cfg.Debounce(),
-		Restore:  cfg.RestoreSession,
-		Keys:     &keys,
+		Session:   session,
+		Theme:     cfg.Theme,
+		Debounce:  cfg.Debounce(),
+		Restore:   cfg.RestoreSession,
+		Keys:      &keys,
+
+		Spectrum: spec,
+
+		AppleConnected: func() bool { return ap != nil && ap.Connected() },
+		AppleConnect: func(status func(string)) error {
+			if ap == nil {
+				return nil
+			}
+			return ap.Connect(status)
+		},
+		AppleGroups: func(ctx context.Context, term string) (ui.AppleGroups, error) {
+			if ap == nil {
+				return ui.AppleGroups{}, nil
+			}
+			g, err := ap.GroupsContext(ctx, term)
+			return ui.AppleGroups{
+				Songs:     g.Songs,
+				Albums:    g.Albums,
+				Playlists: g.Playlists,
+				Artists:   g.Artists,
+				Liked:     g.Liked,
+				New:       g.New,
+			}, err
+		},
+		AppleTracks: func(ctx context.Context, kind, id string) ([]models.Song, error) {
+			if ap == nil {
+				return nil, nil
+			}
+			return ap.Collection(ctx, kind, id)
+		},
 	})
 
 	// Weekly refresh runs in the background so startup never blocks:
@@ -136,11 +199,14 @@ func New() *App {
 	go refreshStalePlaylists(playls, yt, time.Duration(cfg.WeeklyRefreshDays)*24*time.Hour)
 
 	return &App{
-		cfg:    cfg,
-		player: p,
-		queue:  q,
-		sm:     sm,
-		model:  m,
+		cfg:        cfg,
+		player:     p,
+		router:     router,
+		apple:      ap,
+		specCancel: specCancel,
+		queue:      q,
+		sm:         sm,
+		model:      m,
 	}
 }
 
@@ -192,5 +258,11 @@ func (a *App) shutdown() {
 	a.model.SaveSessionNow()
 	if a.player != nil {
 		a.player.Close()
+	}
+	if a.specCancel != nil {
+		a.specCancel()
+	}
+	if a.apple != nil {
+		a.apple.Close()
 	}
 }

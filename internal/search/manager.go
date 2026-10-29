@@ -26,6 +26,7 @@ const (
 	SourceYouTube   = "YouTube"
 	SourceRadio     = "Radio"
 	SourceNavidrome = "Navidrome"
+	SourceApple     = "Apple Music"
 	SourceLibrary   = "Library"
 	SourceFavorites = "Favorites"
 )
@@ -34,6 +35,7 @@ var sourceOrder = []string{
 	SourceYouTube,
 	SourceRadio,
 	SourceNavidrome,
+	SourceApple,
 	SourceLibrary,
 	SourceFavorites,
 }
@@ -124,6 +126,7 @@ var sourceAliases = map[string]string{
 	"youtube": SourceYouTube, "yt": SourceYouTube,
 	"radio": SourceRadio, "radiobrowser": SourceRadio, "browser": SourceRadio,
 	"navidrome": SourceNavidrome, "nav": SourceNavidrome, "subsonic": SourceNavidrome,
+	"apple": SourceApple, "applemusic": SourceApple, "am": SourceApple,
 	"library": SourceLibrary, "local": SourceLibrary, "lib": SourceLibrary,
 	"favorites": SourceFavorites, "favourites": SourceFavorites, "fav": SourceFavorites,
 }

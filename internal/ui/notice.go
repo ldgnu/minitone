@@ -100,6 +100,8 @@ func hintForSource(source string, err error) string {
 		return "install yt-dlp or search another source"
 	case strings.Contains(msg, "radio browser"), strings.Contains(msg, "Radio Browser"):
 		return "check your network connection"
+	case strings.Contains(msg, "Apple Music is not connected"):
+		return "press ctrl+a to connect, then r to retry"
 	case strings.Contains(msg, "context canceled"):
 		return "cancelled"
 	case strings.Contains(msg, "no such host"), strings.Contains(msg, "timeout"):

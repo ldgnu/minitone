@@ -404,6 +404,8 @@ func (m Model) handlePanelKey(key string) (tea.Model, tea.Cmd) {
 	}
 
 	switch m.panel {
+	case PanelPlayer:
+		return m.handlePlayerPanelKey(key)
 	case PanelHelp:
 		switch key {
 		case k.Help.key, "?":
