@@ -50,8 +50,6 @@ const (
 	PanelPlaylists
 	PanelDetails
 	PanelHelp
-	// PanelPlayer is the big player: cover, transport, queue and spectrum.
-	PanelPlayer
 )
 
 func (p Panel) String() string {
@@ -192,6 +190,12 @@ type Model struct {
 	// with esc must return you to the list you came from, not to the search box
 	// (where n/p/space would turn into typed characters).
 	focusBeforePanel Focus
+
+	// tab is the one pane's position; tabPos is the cursor inside its list.
+	// bigPlayer grows the player bar in place instead of opening a screen.
+	tab       tab
+	tabPos    int
+	bigPlayer bool
 
 	player  player.Controller
 	sm      SearchRunner

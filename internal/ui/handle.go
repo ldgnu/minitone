@@ -56,11 +56,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	if m.focus == FocusList {
-		if m.appleSelected() {
-			if mv, cmd, ok := m.handleAppleKey(key); ok {
-				return mv, cmd
-			}
-		}
 		return m.handleListKey(key)
 	}
 	return m, m.handleSearchKey(key)
@@ -151,9 +146,10 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 	case actApple:
 		return true, m.connectApple(), false
 	case actPlayer:
-		if m.panel == PanelPlayer {
-			m.panel = PanelNone
-			m.focus = m.focusBeforePanel
+		// Growing in place, not opening a screen: the list stays where it was
+		// and the player is still the same player, just taller.
+		if m.bigPlayer {
+			m.bigPlayer = false
 			return true, nil, false
 		}
 		return true, m.openPlayer(), false
@@ -162,13 +158,21 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		return true, nil, false
 	}
 
+	// Digits address the tabs, which is how climat makes a shelf one keypress
+	// away without a menu. Only while browsing: in the filter they are text.
+	if m.focus == FocusList && m.panel == PanelNone {
+		if t, ok := tabByDigit(key); ok {
+			return true, m.switchTab(t), false
+		}
+	}
+
 	switch key {
 	case k.Enter.key:
 		return true, m.enterCmd(), false
 	case k.Tab.key:
-		return true, m.tab(), false
+		return true, m.nextTabKey(), false
 	case "shift+tab":
-		return true, m.shiftTab(), false
+		return true, m.prevTabKey(), false
 	case "up":
 		m.focus = FocusList
 		m.moveCursor(-1)
@@ -219,6 +223,10 @@ func (m *Model) enterCmd() tea.Cmd {
 	if m.panel == PanelLibrary {
 		m.enterLibrary()
 		return nil
+	}
+	// One pane: enter always acts on the row the cursor is on.
+	if m.panel == PanelNone && (m.tab != tabAll || m.apple.open != nil) {
+		return m.activateTab()
 	}
 	if cmd := m.playSelected(); cmd != nil {
 		return cmd
@@ -353,13 +361,34 @@ func (m *Model) backspace() tea.Cmd {
 
 // handleListKey: navigation plus the single-key actions.
 func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
+	// One cursor for one pane, whatever the tab: the old per-group cursor
+	// meant the list you saw and the row that was selected could disagree.
 	switch key {
-	case "j":
-		m.moveCursor(1)
+	case "j", "down":
+		m.moveTab(1)
 		return m.maybeFetchThumb()
-	case "k":
-		m.moveCursor(-1)
+	case "k", "up":
+		m.moveTab(-1)
 		return m.maybeFetchThumb()
+	}
+
+	// climat's transport letters, plus cliamp's: z/b step, x plays/pauses and v
+	// stops. They exist because the hand is already on the list, and reaching
+	// for space or n/p to change a track is the kind of small tax that makes a
+	// player feel clumsy.
+	switch key {
+	case "z":
+		return m, m.playPrev()
+	case "b":
+		return m, m.playNext()
+	case "x":
+		return m, m.togglePause()
+	case "v":
+		m.stop()
+		return m, nil
+	case "/":
+		m.focus = FocusSearch
+		return m, nil
 	}
 
 	// Escape is the documented way back to typing from the list; any
@@ -447,35 +476,6 @@ func (m *Model) moveQueueItem(delta int) {
 //  3. with a single (or no) group, cycle the source filter.
 //
 // Step 1 matters: tab must always be a predictable "move into the results".
-func (m *Model) tab() tea.Cmd {
-	groups := m.search.groups()
-	if m.focus == FocusSearch && len(groups) > 0 {
-		m.focus = FocusList
-		if m.search.group >= len(groups) {
-			m.search.group = 0
-		}
-		return nil
-	}
-	if len(groups) > 1 {
-		m.search.group = (m.search.group + 1) % len(groups)
-		m.search.cursor = 0
-		m.focus = FocusList
-		return nil
-	}
-	return m.cycleSource(1)
-}
+func (m *Model) nextTabKey() tea.Cmd { return m.stepTab(1) }
 
-func (m *Model) shiftTab() tea.Cmd {
-	groups := m.search.groups()
-	if m.focus == FocusSearch && len(groups) > 0 {
-		m.focus = FocusList
-		return nil
-	}
-	if len(groups) > 1 {
-		m.search.group = (m.search.group - 1 + len(groups)) % len(groups)
-		m.search.cursor = 0
-		m.focus = FocusList
-		return nil
-	}
-	return m.cycleSource(-1)
-}
+func (m *Model) prevTabKey() tea.Cmd { return m.stepTab(-1) }

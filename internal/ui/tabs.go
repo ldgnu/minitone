@@ -1,0 +1,360 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/ldgnu/minitone/internal/models"
+)
+
+// The shell, after climat: **one pane**.
+//
+// climat's note is the whole reason for this file. A permanently visible second
+// pane costs rows every moment nobody is reading it, and on a short window both
+// panes end up too small to use. It also costs the user a question that never
+// goes away — *which pane am I in?* — and every answer has to be learned. So
+// there is one list, and everything else is a tab beside it: the queue, the
+// favourites, Apple's shelves. Tabs are reached in one key and left the same
+// way.
+//
+// The filter is the only mode. `/` (or just typing) puts the caret in the
+// filter; `esc` takes it out. Nothing else is modal.
+
+// appleTab is Apple's own shelf order, as exposed by the catalogue.
+type appleTab int
+
+const (
+	appleTabSongs appleTab = iota
+	appleTabAlbums
+	appleTabPlaylists
+	appleTabArtists
+	appleTabLiked
+	appleTabNew
+)
+
+type tab int
+
+const (
+	tabAll tab = iota
+	tabSongs
+	tabAlbums
+	tabArtists
+	tabPlaylists
+	tabLiked
+	tabNew
+	tabQueue
+	tabFavorites
+	tabHistory
+	tabCount
+)
+
+// tabSpec is the single source of truth for a tab: what it is called, which
+// digit jumps to it, and where its rows come from. The bar, the keys and the
+// footer all read this, so a tab cannot exist in the UI and be unreachable.
+type tabSpec struct {
+	label string
+	digit string
+	// apple is the shelf behind this tab, or nil when the tab is not Apple's.
+	apple *appleTab
+}
+
+func appleTabPtr(t appleTab) *appleTab { return &t }
+
+var tabs = [tabCount]tabSpec{
+	tabAll:       {label: "Todo", digit: "1"},
+	tabSongs:     {label: "Songs", digit: "2", apple: appleTabPtr(appleTabSongs)},
+	tabAlbums:    {label: "Albums", digit: "3", apple: appleTabPtr(appleTabAlbums)},
+	tabArtists:   {label: "Artists", digit: "4", apple: appleTabPtr(appleTabArtists)},
+	tabPlaylists: {label: "Playlists", digit: "5", apple: appleTabPtr(appleTabPlaylists)},
+	tabLiked:     {label: "Liked", digit: "6", apple: appleTabPtr(appleTabLiked)},
+	tabNew:       {label: "Nuevo", digit: "7", apple: appleTabPtr(appleTabNew)},
+	tabQueue:     {label: "Cola", digit: "8"},
+	tabFavorites: {label: "Favs", digit: "9"},
+	tabHistory:   {label: "Hist", digit: "0"},
+}
+
+// isApple reports whether the active tab needs the catalogue.
+func (m Model) tabIsApple() bool {
+	return tabs[m.tab].apple != nil
+}
+
+// tabRows is what the one list is showing. One function, so the cursor, the
+// renderer and "play what is selected" can never disagree about the list.
+func (m Model) tabRows() []models.Song {
+	if m.apple.open != nil && m.tabIsApple() {
+		// An opened album or playlist replaces the shelf until esc.
+		return m.apple.tracks
+	}
+	switch m.tab {
+	case tabSongs:
+		return m.apple.groups.Songs
+	case tabAlbums:
+		return m.apple.groups.Albums
+	case tabArtists:
+		return m.apple.groups.Artists
+	case tabPlaylists:
+		return m.apple.groups.Playlists
+	case tabLiked:
+		return m.apple.groups.Liked
+	case tabNew:
+		return m.apple.groups.New
+	case tabQueue:
+		out := make([]models.Song, 0, m.queue.Len())
+		for _, it := range m.queue.Items() {
+			out = append(out, it.Song)
+		}
+		return out
+	case tabFavorites:
+		if m.favs == nil {
+			return nil
+		}
+		return m.favs.Songs()
+	case tabHistory:
+		if m.hist == nil {
+			return nil
+		}
+		return m.hist.Songs()
+	}
+	// tabAll: every source's results, merged in the order the groups come in.
+	var out []models.Song
+	for _, g := range m.search.groups() {
+		out = append(out, g.Items...)
+	}
+	return out
+}
+
+// tabCursor is the cursor of the active list. The queue tab keeps its own
+// position in the queue, so switching tabs does not move the playing track.
+func (m Model) tabCursor() int {
+	if m.tab == tabQueue {
+		return m.queue.Cursor()
+	}
+	return m.tabPos
+}
+
+// tabListLen is how many rows the active tab holds, without building them.
+func (m Model) tabListLen() int { return len(m.tabRows()) }
+
+func (m *Model) setTabCursor(n int) {
+	if m.tab == tabQueue {
+		return // the queue cursor belongs to playback, not to browsing
+	}
+	m.tabPos = n
+}
+
+func (m Model) selectedTabSong() *models.Song {
+	rows := m.tabRows()
+	c := m.tabCursor()
+	if c < 0 || c >= len(rows) {
+		return nil
+	}
+	s := rows[c]
+	return &s
+}
+
+// scopeAlias is the search restriction the active tab implies. Only "Todo"
+// searches every source; the Apple shelves are not a source filter but a
+// separate shelf, and the other tabs do not search at all.
+func (m Model) tabScope() string {
+	if m.tab == tabAll {
+		return ""
+	}
+	return "apple"
+}
+
+// switchTab moves the one pane to another tab and loads what it needs.
+func (m *Model) switchTab(to tab) tea.Cmd {
+	if to == m.tab {
+		return nil
+	}
+	m.tab = to
+	m.tabPos = 0
+	m.apple.open = nil
+	m.apple.tracks = nil
+	m.notice = notice{}
+
+	// The filter is shared by every tab: it is the same box at the top.
+	m.search.restrict = m.tabScope()
+
+	if m.tabIsApple() {
+		if m.appleOK == nil || !m.appleOK() {
+			m.notice = warnNotice("Apple Music is not connected", m.keys.Apple.key+" to sign in", "")
+			return nil
+		}
+		return m.refreshApple(m.search.term)
+	}
+	if m.tab == tabAll {
+		if m.search.term != "" {
+			return m.triggerSearch()
+		}
+		return nil
+	}
+	return nil
+}
+
+// stepTab is tab / shift+tab: the same list of tabs the digits address.
+func (m *Model) stepTab(delta int) tea.Cmd {
+	next := (int(m.tab) + delta + int(tabCount)) % int(tabCount)
+	return m.switchTab(tab(next))
+}
+
+// tabByDigit maps "1".."9","0" to a tab.
+func tabByDigit(key string) (tab, bool) {
+	for i, spec := range tabs {
+		if spec.digit == key {
+			return tab(i), true
+		}
+	}
+	return 0, false
+}
+
+// ── render ──────────────────────────────────────────────────────────────────
+
+// renderFilter is the one text box: a catalogue search on the Todo tab, and a
+// filter over what is already loaded on every other. Same box, same caret —
+// only what Enter does with it changes.
+func (m Model) renderFilter(w int) string { return m.renderSearch() }
+
+// renderTabBar is the row of tabs. The active one carries the accent; the rest
+// are dimmed but fully readable, because a tab you cannot read is a tab you do
+// not know exists.
+func (m Model) renderTabBar(w int) string {
+	var b strings.Builder
+	for i, spec := range tabs {
+		label := spec.digit + " " + spec.label
+		if tab(i) == m.tab {
+			b.WriteString(m.styles.ChipActive.Render(" " + label + " "))
+			continue
+		}
+		b.WriteString(m.styles.Dimmed.Render(" " + label))
+	}
+	if m.tabIsApple() && m.apple.loading {
+		b.WriteString(m.styles.Dimmed.Render(" loading…"))
+	}
+	return truncateWidth(b.String(), w)
+}
+
+// renderTabContent draws the one list: an opened collection's header when there
+// is one, then the rows.
+func (m Model) renderTabContent(w, h int) string {
+	header := ""
+	if m.apple.open != nil {
+		header = m.styles.PanelTitle.Render(truncate(
+			fmt.Sprintf("◂ %s · %d tracks · esc vuelve", m.apple.open.DisplayTitle(), len(m.apple.tracks)), w)) + "\n"
+		h--
+	}
+	return header + m.renderRows(w, h, m.tabRows(), m.tabCursor())
+}
+
+// renderRows is the list. It scrolls to keep the cursor visible and marks the
+// selected row, which is the only "where am I" the single pane needs.
+func (m Model) renderRows(w, h int, songs []models.Song, cursor int) string {
+	if len(songs) == 0 {
+		return m.emptyState(w)
+	}
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor >= len(songs) {
+		cursor = len(songs) - 1
+	}
+	if h < 1 {
+		h = 1
+	}
+	start := 0
+	if cursor >= h {
+		start = cursor - h + 1
+	}
+	end := start + h
+	if end > len(songs) {
+		end = len(songs)
+	}
+
+	playing := ""
+	if st := playerStatus(m); st.Title != "" {
+		playing = st.Title + "|" + st.Artist
+	}
+
+	var b strings.Builder
+	for i := start; i < end; i++ {
+		s := songs[i]
+		mark := "  "
+		style := m.styles.Item
+		if i == cursor {
+			mark = m.styles.CursorMark.String() + " "
+			style = m.styles.Selected
+		}
+		meta := s.Artist
+		if s.Kind == "song" && s.Album != "" {
+			meta = s.Artist + " · " + s.Album
+		}
+		if s.Kind == "artist" {
+			meta = s.Genre
+		}
+		badge := ""
+		switch {
+		case s.Kind == "album":
+			badge = m.styles.Source.Render(" ◈")
+		case s.Kind == "playlist":
+			badge = m.styles.Source.Render(" ≡")
+		case s.Kind == "artist":
+			badge = m.styles.Source.Render(" ☺")
+		case s.Duration > 0:
+			badge = m.styles.Source.Render(" " + durationClock(s.Duration))
+		}
+		if playing == s.Title+"|"+s.Artist {
+			mark = m.styles.CursorMark.Render("♪ ")
+		}
+		titleW := w - lipglossWidth(mark) - lipglossWidth(badge) - lipglossWidth(meta) - 3
+		if titleW < 8 {
+			titleW = 8
+		}
+		line := style.Render(mark + truncate(s.DisplayTitle(), titleW))
+		if badge != "" {
+			line += " " + badge
+		}
+		if meta != "" {
+			line += m.styles.Source.Render(" " + truncate(meta, maxInt(0, w-lipglossWidth(line)-1)))
+		}
+		b.WriteString(truncateWidth(line, w))
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// emptyState says what the tab is waiting for instead of showing a blank box.
+func (m Model) emptyState(w int) string {
+	msg := "nada por acá"
+	switch {
+	case m.tab == tabAll && m.search.term == "":
+		msg = "escribí para buscar en YouTube, radio y tu biblioteca"
+	case m.tab == tabAll:
+		msg = "sin resultados"
+	case m.tabIsApple() && (m.appleOK == nil || !m.appleOK()):
+		msg = "Apple Music sin conectar · " + m.keys.Apple.key + " para iniciar sesión"
+	case m.tab == tabQueue:
+		msg = "la cola está vacía · enter en cualquier tema para agregarlo"
+	}
+	return m.styles.Dimmed.Render(truncate(" "+msg, w))
+}
+
+// activateTab is enter: play the song, open the collection, or dive into an
+// artist with a search for their name.
+func (m *Model) activateTab() tea.Cmd {
+	song := m.selectedTabSong()
+	if song == nil {
+		return nil
+	}
+	switch song.Kind {
+	case "album", "playlist":
+		return m.openAppleCollection(*song)
+	case "artist":
+		m.search.query = song.Title
+		return m.triggerSearch()
+	}
+	m.playToken++
+	m.queue.Add(*song)
+	m.queue.SetCursor(m.queue.Len() - 1)
+	return m.resolveAndPlay(*song)
+}

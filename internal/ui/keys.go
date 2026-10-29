@@ -271,49 +271,34 @@ func (m Model) hintsFor() []hint {
 		return m.noticeHints()
 	}
 
-	if m.appleSelected() && m.appleOK != nil && m.appleOK() {
-		return m.appleHints()
-	}
-
+	// The footer is how the app teaches itself: the keys that matter right now,
+	// always on screen, never behind a menu. Both modes say what they are for.
 	switch m.focus {
 	case FocusSearch:
-		var h []hint
-		if m.search.total() > 0 {
-			h = append(h, hint{"tab", "browse"}, hint{k.Enter.key, "play"})
-		} else {
-			h = append(h, hint{"/term", "search"}, hint{"/yt term", "youtube"})
+		h := []hint{
+			{"escribí", "buscar"},
+			{k.Tab.key, "pestaña"},
+			{k.Esc.key, "salir del filtro"},
+			{k.Player.key, "player"},
 		}
-		if m.queue.Len() > 0 {
-			h = append(h, hint{k.Queue.key, "queue"})
-		}
-		return append(h, hint{k.Help.key, "help"}, hint{k.QuitKey.key, "quit"})
+		return append(h, hint{k.Help.key, "ayuda"}, hint{k.QuitKey.key, "salir"})
 	default:
 		h := []hint{
-			{k.Enqueue.key, "queue"},
-			{k.Favorite.key, "fav"},
-			{k.NextKey.key, "next"},
-			{k.Space.key, "pause"},
-			{k.Esc.key, "search"},
-			{k.Help.key, "help"},
+			{"j/k", "mover"},
+			{k.Enter.key, "abrir"},
+			{"/", "filtrar"},
+			{"1-0", "tabs"},
+			{"z/b", "tema"},
+			{k.Space.key, "pausa"},
+			{k.Player.key, "player"},
 		}
-		if m.queue.Len() > 0 {
-			h = append(h, hint{k.Queue.key, "queue"})
-		}
-		return h
+		return append(h, hint{k.Help.key, "ayuda"})
 	}
 }
 
 func (m Model) panelHints() []hint {
 	k := m.keys
 	switch m.panel {
-	case PanelPlayer:
-		return []hint{
-			{k.Space.key, "pause"},
-			{k.NextKey.key, "next"},
-			{k.Left.key, "seek"},
-			{k.Plus.key, "volume"},
-			{k.Esc.key, "close"},
-		}
 	case PanelQueue:
 		return []hint{
 			{k.Enter.key, "play"},

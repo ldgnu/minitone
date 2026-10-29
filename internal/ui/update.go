@@ -197,6 +197,9 @@ func (m *Model) applySearchEvent(ev search.Event) tea.Cmd {
 		m.notice = notice{}
 	}
 
+	// Results arriving change how many rows the list has.
+	m.clampTabPos()
+
 	// Thumbnails are fetched lazily for the selected result.
 	next, cmd := m.maybeFetchThumb()
 	if next.thumbs != nil {
@@ -460,10 +463,10 @@ func (m *Model) triggerSearch() tea.Cmd {
 		return nil
 	}
 
-	// The Apple shelf is not a source inside the fan-out: its six tabs cannot
-	// be expressed as one list of songs, so it refreshes itself and the manager
-	// is left out of it entirely.
-	if m.appleSelected() {
+	// An Apple tab is not a source inside the fan-out: its shelves cannot be
+	// expressed as one list of songs, so it refreshes itself and the manager is
+	// left out of it entirely.
+	if m.tabIsApple() {
 		if m.sm != nil {
 			m.sm.Cancel()
 		}
@@ -671,16 +674,10 @@ func (m *Model) clearSession() {
 // ── helpers ─────────────────────────────────────────────────────────────────
 
 // selectedSong returns the highlighted search result, or nil.
+// selectedSong is the row the one cursor is on. Every action reads it, so the
+// list you see and the row an action touches are the same row by construction.
 func (m Model) selectedSong() *models.Song {
-	groups := m.search.groups()
-	if m.search.group < 0 || m.search.group >= len(groups) {
-		return nil
-	}
-	items := groups[m.search.group].Items
-	if m.search.cursor < 0 || m.search.cursor >= len(items) {
-		return nil
-	}
-	return &items[m.search.cursor]
+	return m.selectedTabSong()
 }
 
 // currentSong returns the best available "what is playing" song.
@@ -742,6 +739,29 @@ func (m *Model) clampCursors() {
 	if m.lib.cursor < 0 {
 		m.lib.cursor = 0
 	}
+}
+
+// moveTab moves the one cursor. On the queue tab it moves the queue's own
+// cursor, because there the list *is* the play order and a separate cursor
+// would be a second, invisible position the user never asked for.
+// keepTabCursorInRange is called whenever the list under the cursor changes
+// size: results arriving, a collection opening, a tab emptying.
+func (m *Model) keepTabCursorInRange() { m.clampTabPos() }
+
+func (m *Model) moveTab(delta int) {
+	if m.tab == tabQueue {
+		n := m.queue.Cursor() + delta
+		if n < 0 {
+			n = 0
+		}
+		if n >= m.queue.Len() {
+			n = m.queue.Len() - 1
+		}
+		m.queue.SetCursor(n)
+		return
+	}
+	m.tabPos += delta
+	m.clampTabPos()
 }
 
 func (m *Model) moveCursor(delta int) {

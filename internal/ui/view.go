@@ -15,6 +15,7 @@ import (
 // Layout heights for the main screen.
 const (
 	headerLines = 1
+	tabLines    = 1
 	sourceLines = 1
 	searchLines = 1
 	hintLines   = 1
@@ -43,29 +44,63 @@ func (m Model) View() string {
 		h = 24
 	}
 
+	// Rows are claimed in priority order. The player bar and the hint line are
+	// never negotiated away: they are how the app tells you what it is doing.
 	playerH := playerLines
 	if m.compact() {
 		playerH = 2
 	}
+	if m.bigPlayer {
+		playerH = minInt(h-8, 10)
+		if playerH < playerLines {
+			playerH = playerLines
+		}
+	}
+	spectrumH := 0
+	if m.barsLive() {
+		spectrumH = 1
+	}
 
-	resultsH := h - headerLines - sourceLines - searchLines - playerH - hintLines
-	if resultsH < 1 {
-		resultsH = 1
+	// header + tabs + filter are three fixed rows; the spectrum and the player
+	// take theirs; the list keeps the rest.
+	listH := h - headerLines - tabLines - searchLines - playerH - hintLines - spectrumH
+	if listH < 1 {
+		listH = 1
 	}
 
 	parts := []string{
 		m.styles.Header.Width(w).Render(m.renderHeader()),
-		m.styles.Dimmed.Width(w).Render(m.renderSources()),
-		m.renderSearch(),
-		m.renderBody(resultsH),
+		m.renderTabBar(w),
+		m.renderFilter(w),
+		m.renderTabContent(w, listH),
+	}
+	if spectrumH > 0 {
+		parts = append(parts, m.renderSpectrum(w))
+	}
+	parts = append(parts,
 		m.renderPlayer(playerH),
 		m.renderHints(),
-	}
+	)
 
 	// Final safety net: whatever the individual renderers produced, no line may
 	// exceed the terminal width and no more lines than the terminal has may be
 	// emitted. A narrow window must never wrap and destroy the layout.
 	return clipBlock(lipgloss.JoinVertical(lipgloss.Left, parts...), w, h)
+}
+
+// barsLive reports whether a spectrum has anything to say. It is drawn above the
+// player bar rather than inside the big player, so the music is always visible
+// instead of living behind a mode.
+func (m Model) barsLive() bool {
+	if m.spec == nil {
+		return false
+	}
+	for _, v := range m.bars {
+		if v > 0.02 {
+			return true
+		}
+	}
+	return false
 }
 
 // clipBlock trims a rendered block to w columns and h rows.
@@ -248,8 +283,6 @@ func (m Model) renderSearch() string {
 
 func (m Model) renderBody(h int) string {
 	switch m.panel {
-	case PanelPlayer:
-		return m.renderPlayerPanel(m.width, h)
 	case PanelQueue:
 		return m.renderQueuePanel(m.width, h)
 	case PanelFavorites:
@@ -274,9 +307,6 @@ func (m Model) renderBody(h int) string {
 // The active group scrolls with the cursor so a long result set never hides
 // the highlighted track below the fold.
 func (m Model) renderResults(w, h int) string {
-	if m.appleSelected() {
-		return m.renderAppleResults(w, h)
-	}
 	groups := m.search.groups()
 
 	if len(groups) == 0 {
@@ -484,6 +514,9 @@ func (m Model) renderIdle(w, h int) string {
 // renderPlayer draws the persistent bottom player: song, artist, state,
 // position, duration, progress, volume, shuffle, repeat and queue size.
 func (m Model) renderPlayer(height int) string {
+	if m.bigPlayer {
+		return m.renderPlayerPanel(m.width, height)
+	}
 	var status player.Status
 	if m.player != nil {
 		status = m.player.Status()

@@ -30,7 +30,7 @@ type spectrumTickMsg struct{}
 // spectrumTick asks for the next repaint. It arms itself only while the player
 // panel is open, so an idle TUI never wakes up for a spectrum nobody sees.
 func (m *Model) spectrumTick() tea.Cmd {
-	if m.spec == nil || m.panel != PanelPlayer {
+	if m.spec == nil || !m.bigPlayer {
 		return nil
 	}
 	return tea.Tick(spectrumFrame, func(time.Time) tea.Msg { return spectrumTickMsg{} })
@@ -56,10 +56,9 @@ func (m *Model) drainSpectrum() {
 	}
 }
 
-// openPlayer expands the player, fetching the cover if it is not cached yet.
+// openPlayer grows the player bar, fetching the cover if it is not cached yet.
 func (m *Model) openPlayer() tea.Cmd {
-	m.focusBeforePanel = m.focus
-	m.panel = PanelPlayer
+	m.bigPlayer = true
 	var cmd tea.Cmd
 	if url := artworkURL(m.lastSong.Thumbnail); url != "" {
 		if _, ok := m.thumbs[url]; !ok {
@@ -87,25 +86,18 @@ func artworkURL(tmpl string) string {
 // renderPlayerPanel draws the whole big-player view: cover and track on the
 // left, the queue beside them, the spectrum along the floor.
 func (m Model) renderPlayerPanel(w, h int) string {
-	if w < 40 || h < 12 {
-		// Too small to be a player: say so instead of drawing a broken one.
-		return m.styles.Dimmed.Render(" window too small for the player · esc to close")
+	if w < 40 || h < 6 {
+		// Too small to be a player: fall back to the one-line bar instead of
+		// drawing a broken one.
+		return m.styles.Dimmed.Render(" (ctrl+b para el player chico)")
 	}
 
 	status := playerStatus(m)
 
 	var b strings.Builder
 
-	// ── header ──
-	title := " now playing"
-	if status.Source != "" {
-		title += " · " + status.Source
-	}
-	b.WriteString(m.styles.PanelTitle.Render(truncate(title, w)))
-	b.WriteString("\n")
-
 	// The body gets everything the header and the spectrum leave behind.
-	bodyH := h - 2
+	bodyH := h - 1
 	queueW := w / 3
 	if queueW < 16 {
 		queueW = 16
@@ -155,8 +147,7 @@ func (m Model) renderPlayerPanel(w, h int) string {
 		b.WriteString("\n")
 	}
 
-	b.WriteString(m.renderSpectrum(w))
-	return b.String()
+	return strings.TrimRight(b.String(), "\n")
 }
 
 // coverSize picks the biggest box that still leaves the text readable.
@@ -359,47 +350,3 @@ func playerStatus(m Model) playStatus {
 }
 
 func lipglossWidth(s string) int { return lipgloss.Width(s) }
-
-// handlePlayerPanelKey drives transport without leaving the big player.
-//
-// It is deliberately close to the keys you already know: space, n/p, arrows and
-// +/- do here exactly what they do in the list, so the panel adds a view and
-// not a second set of habits.
-func (m Model) handlePlayerPanelKey(key string) (tea.Model, tea.Cmd) {
-	k := m.keys
-	switch key {
-	case k.Esc.key:
-		m.panel = PanelNone
-		m.focus = m.focusBeforePanel
-		return m, nil
-	case k.Space.key:
-		return m, m.togglePause()
-	case k.NextKey.key:
-		return m, m.playNext()
-	case k.PrevKey.key:
-		return m, m.playPrev()
-	case k.Stop.key:
-		m.stop()
-		return m, nil
-	case k.Left.key:
-		if m.player != nil {
-			m.player.Seek(-5)
-		}
-		return m, nil
-	case k.Right.key:
-		if m.player != nil {
-			m.player.Seek(5)
-		}
-		return m, nil
-	case k.Plus.key:
-		m.changeVolume(5)
-		return m, nil
-	case k.Minus.key:
-		m.changeVolume(-5)
-		return m, nil
-	case k.Mute.key:
-		m.toggleMute()
-		return m, nil
-	}
-	return m, nil
-}

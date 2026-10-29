@@ -130,7 +130,7 @@ func TestResultsScrollToKeepSelectionVisible(t *testing.T) {
 
 	for cursor := 0; cursor < len(items); cursor++ {
 		m := results(newTestModel(t, 100, 18), "x", items...)
-		m.search.cursor = cursor
+		m.tabPos = cursor
 
 		out := ScreenshotWith(m, 100, 18, "terminal")
 		want := "track " + itoa(cursor)

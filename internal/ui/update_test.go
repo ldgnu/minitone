@@ -238,24 +238,24 @@ func TestListFocusActions(t *testing.T) {
 
 	t.Run("j/k navigate", func(t *testing.T) {
 		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.search.cursor = 0
+		m.tabPos = 0
 		m = press(t, m, "j")
-		if m.search.cursor != 1 {
-			t.Fatalf("j: cursor %d", m.search.cursor)
+		if m.tabPos != 1 {
+			t.Fatalf("j: cursor %d", m.tabPos)
 		}
 		m = press(t, m, "j")
-		if m.search.cursor != 2 {
-			t.Fatalf("jj: cursor %d", m.search.cursor)
+		if m.tabPos != 2 {
+			t.Fatalf("jj: cursor %d", m.tabPos)
 		}
 		m = press(t, m, "k")
-		if m.search.cursor != 1 {
-			t.Fatalf("k: cursor %d", m.search.cursor)
+		if m.tabPos != 1 {
+			t.Fatalf("k: cursor %d", m.tabPos)
 		}
 	})
 
 	t.Run("a enqueues the selection", func(t *testing.T) {
 		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.search.cursor = 1
+		m.tabPos = 1
 		m = press(t, m, "a")
 		if m.queue.Len() != 1 {
 			t.Fatalf("queue len %d", m.queue.Len())
@@ -356,11 +356,11 @@ func TestTypingFallsBackToSearch(t *testing.T) {
 	m := results(newTestModel(t, 100, 30), "lofi", song("a"))
 	m.queue.Add(song("a"))
 
-	m = press(t, m, "z")
+	m = press(t, m, "w")
 	if m.focus != FocusSearch {
 		t.Fatalf("focus %v", m.focus)
 	}
-	if !strings.HasSuffix(m.search.query, "z") {
+	if !strings.HasSuffix(m.search.query, "w") {
 		t.Fatalf("query %q", m.search.query)
 	}
 
@@ -900,9 +900,9 @@ func TestPlayFromPanelMovesFocusToList(t *testing.T) {
 // of skipping to the next track.
 func TestFocusSurvivesEnqueueOpenClose(t *testing.T) {
 	m := results(newTestModel(t, 90, 26), "one", song("one"), song("two"))
-	m = press(t, m, "tab") // browse the results
+	m = press(t, m, "down") // step into the list
 	if m.focus != FocusList {
-		t.Fatalf("tab must enter the results list: %v", m.focus)
+		t.Fatalf("down must enter the results list: %v", m.focus)
 	}
 	m = press(t, m, "a")
 	if m.queue.Len() != 1 {
@@ -951,47 +951,36 @@ func TestEmptySelectionDoesNotChangeFocus(t *testing.T) {
 
 // tab must always mean "move into the results", even with a single source
 // group — otherwise it silently cycles the source filter instead.
-func TestTabEntersResultsFirst(t *testing.T) {
-	t.Run("single group", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "one", song("a"), song("b"))
-		if m.focus != FocusList {
-			t.Fatal("precondition: browse focus")
-		}
-		m.focus = FocusSearch
-		m.search.restrict = "all"
-		m = press(t, m, "tab")
-		if m.focus != FocusList {
-			t.Fatalf("tab must enter the results, focus = %v", m.focus)
-		}
-		if m.search.restrict != "all" {
-			t.Fatalf("tab must not change the source filter (%q)", m.search.restrict)
-		}
-	})
+func TestTabWalksTheTabs(t *testing.T) {
+	// One pane, so tab has one job: the next tab. Digits address them directly.
+	m := results(newTestModel(t, 100, 30), "one", song("a"), song("b"))
+	if m.tab != tabAll {
+		t.Fatalf("a fresh client starts on Todos, got %v", m.tab)
+	}
 
-	t.Run("then cycles groups", func(t *testing.T) {
-		m := newTestModel(t, 100, 30)
-		m.search.term = "x"
-		m.search.bySource = map[string][]models.Song{
-			search.SourceYouTube: {song("a")},
-			search.SourceRadio:   {song("r")},
-		}
-		m.search.pending = map[string]bool{}
-		m.focus = FocusSearch
-		m.clampCursors()
+	m = press(t, m, "tab")
+	if m.tab != tabSongs {
+		t.Fatalf("tab should land on the next tab, got %v", m.tab)
+	}
+	m = press(t, m, "tab")
+	if m.tab != tabAlbums {
+		t.Fatalf("second tab: %v", m.tab)
+	}
+	m = press(t, m, "shift+tab")
+	if m.tab != tabSongs {
+		t.Fatalf("shift+tab should go back, got %v", m.tab)
+	}
 
-		m = press(t, m, "tab")
-		if m.focus != FocusList || m.search.group != 0 {
-			t.Fatalf("first tab: focus=%v group=%d", m.focus, m.search.group)
-		}
-		m = press(t, m, "tab")
-		if m.search.group != 1 {
-			t.Fatalf("second tab should move to the next group, got %d", m.search.group)
-		}
-		m = press(t, m, "shift+tab")
-		if m.search.group != 0 {
-			t.Fatalf("shift+tab should go back, got %d", m.search.group)
-		}
-	})
+	// Digits are the shortcut to the same place.
+	m.focus = FocusList
+	m = press(t, m, "8")
+	if m.tab != tabQueue {
+		t.Fatalf("8 should open the queue tab, got %v", m.tab)
+	}
+	m = press(t, m, "1")
+	if m.tab != tabAll {
+		t.Fatalf("1 should go back to Todos, got %v", m.tab)
+	}
 }
 
 // With no results at all, tab cycles the source filter.

@@ -190,7 +190,7 @@ func Screenshot(scenario string, w, h int, theme string) string {
 			q.Add(s)
 		}
 		q.SetCursor(0)
-		m.panel = PanelPlayer
+		m.bigPlayer = true
 		m.focus = FocusList
 		// A still-life spectrum: five bars up, a dip, then the top end.
 		for i := range m.bars {
@@ -213,6 +213,7 @@ func Screenshot(scenario string, w, h int, theme string) string {
 	case "apple":
 		m.sources = append(m.sources, search.Source{Name: search.SourceApple, Enabled: true})
 		m.search.restrict = "apple"
+		m.tab = tabSongs
 		m.apple.groups = AppleGroups{
 			Songs: []models.Song{
 				{Source: models.SourceApple, Kind: "song", Title: "Instant Crush", Artist: "Daft Punk", Album: "Random Access Memories", Duration: 337},
