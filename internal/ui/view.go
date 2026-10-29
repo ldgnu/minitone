@@ -281,26 +281,6 @@ func (m Model) renderSearch() string {
 
 // ── body (results or panel) ─────────────────────────────────────────────────
 
-func (m Model) renderBody(h int) string {
-	switch m.panel {
-	case PanelQueue:
-		return m.renderQueuePanel(m.width, h)
-	case PanelFavorites:
-		return m.renderListPanel(m.width, h, "★ Favorites", m.favLines(), m.panelCursor)
-	case PanelHistory:
-		return m.renderListPanel(m.width, h, "◷ History", m.historyLines(), m.panelCursor)
-	case PanelPlaylists:
-		return m.renderPlaylistsPanel(m.width, h)
-	case PanelLibrary:
-		return m.renderLibraryPanel(m.width, h)
-	case PanelDetails:
-		return m.renderDetailsPanel(m.width, h)
-	case PanelHelp:
-		return m.renderHelpPanel(m.width, h)
-	}
-	return m.renderResults(m.width, h)
-}
-
 // renderResults draws the grouped result list, or the welcome/now-playing view
 // when there is nothing to show.
 //

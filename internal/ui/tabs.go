@@ -220,6 +220,13 @@ func (m Model) renderFilter(w int) string { return m.renderSearch() }
 // are dimmed but fully readable, because a tab you cannot read is a tab you do
 // not know exists.
 func (m Model) renderTabBar(w int) string {
+	// Narrow terminal: the full bar cannot fit and a half-drawn one is noise.
+	// Show where you are and how much is left, which is the same information.
+	if w < 56 {
+		active := tabs[m.tab]
+		return truncate(m.styles.ChipActive.Render(" ← "+active.label+" → ")+
+			m.styles.Dimmed.Render(fmt.Sprintf("%d/%d", int(m.tab)+1, int(tabCount))), w)
+	}
 	var b strings.Builder
 	for i, spec := range tabs {
 		label := spec.digit + " " + spec.label
@@ -238,6 +245,11 @@ func (m Model) renderTabBar(w int) string {
 // renderTabContent draws the one list: an opened collection's header when there
 // is one, then the rows.
 func (m Model) renderTabContent(w, h int) string {
+	// Modal overlays (help, details, the library scanner, playlists) cover the
+	// list. Everything that is just another list is a tab instead.
+	if m.panel != PanelNone {
+		return m.renderOverlay(w, h)
+	}
 	header := ""
 	if m.apple.open != nil {
 		header = m.styles.PanelTitle.Render(truncate(
@@ -245,6 +257,26 @@ func (m Model) renderTabContent(w, h int) string {
 		h--
 	}
 	return header + m.renderRows(w, h, m.tabRows(), m.tabCursor())
+}
+
+// renderOverlay draws the modal panel that is open, at the content size.
+//
+// Panels take (w,h) and return a block, so the shell can hand them the content
+// rectangle and keep the tab bar, the player and the footer in place.
+func (m Model) renderOverlay(w, h int) string {
+	inner := m
+	inner.width = w
+	switch m.panel {
+	case PanelPlaylists:
+		return inner.renderPlaylistsPanel(w, h)
+	case PanelLibrary:
+		return inner.renderLibraryPanel(w, h)
+	case PanelDetails:
+		return inner.renderDetailsPanel(w, h)
+	case PanelHelp:
+		return inner.renderHelpPanel(w, h)
+	}
+	return m.renderRows(w, h, m.tabRows(), m.tabCursor())
 }
 
 // renderRows is the list. It scrolls to keep the cursor visible and marks the

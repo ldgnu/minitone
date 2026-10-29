@@ -43,9 +43,6 @@ type Panel int
 
 const (
 	PanelNone Panel = iota
-	PanelQueue
-	PanelFavorites
-	PanelHistory
 	PanelLibrary
 	PanelPlaylists
 	PanelDetails
@@ -54,12 +51,6 @@ const (
 
 func (p Panel) String() string {
 	switch p {
-	case PanelQueue:
-		return "queue"
-	case PanelFavorites:
-		return "favorites"
-	case PanelHistory:
-		return "history"
 	case PanelLibrary:
 		return "library"
 	case PanelPlaylists:

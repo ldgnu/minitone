@@ -456,9 +456,7 @@ func (m Model) handlePanelKey(key string) (tea.Model, tea.Cmd) {
 	case k.Delete.key:
 		m.deletePanelItem()
 	case k.ClearQueue.key:
-		if m.panel == PanelQueue {
-			m.clearQueue()
-		}
+		m.clearQueue()
 	case k.MoveUp.key:
 		m.movePanelItem(-1)
 	case k.MoveDown.key:
@@ -526,19 +524,6 @@ func maxInt(a, b int) int {
 // panelSong returns the song at an index of the open panel.
 func (m Model) panelSong(i int) (models.Song, bool) {
 	switch m.panel {
-	case PanelQueue:
-		items := m.queue.Items()
-		if i >= 0 && i < len(items) {
-			return items[i].Song, true
-		}
-	case PanelFavorites:
-		if s := m.favs.Get(i); s != nil {
-			return *s, true
-		}
-	case PanelHistory:
-		if s := m.hist.Get(i); s != nil {
-			return *s, true
-		}
 	case PanelPlaylists:
 		if m.plLevel == 1 {
 			if pl := m.currentPlaylist(); pl != nil && i >= 0 && i < len(pl.Tracks) {
@@ -576,29 +561,6 @@ func (m *Model) favoritePanelItem() {
 
 func (m *Model) deletePanelItem() {
 	switch m.panel {
-	case PanelQueue:
-		if m.queue.Remove(m.panelCursor) {
-			if m.queue.Len() == 0 {
-				m.panel = PanelNone
-				m.notice = okNotice("queue cleared", "", "")
-				return
-			}
-			m.notice = okNotice("removed from queue", "", "")
-		}
-	case PanelFavorites:
-		if m.favs.RemoveAt(m.panelCursor) {
-			if m.favs.Len() == 0 {
-				m.panel = PanelNone
-			}
-			m.notice = okNotice("removed from favorites", "", "")
-		}
-	case PanelHistory:
-		if m.hist.RemoveAt(m.panelCursor) {
-			if m.hist.Len() == 0 {
-				m.panel = PanelNone
-			}
-			m.notice = okNotice("removed from history", "", "")
-		}
 	case PanelPlaylists:
 		if m.plLevel == 1 {
 			// Remove one track from the playlist (keeps the list itself).
@@ -620,17 +582,19 @@ func (m *Model) deletePanelItem() {
 	m.clampCursors()
 }
 
+// movePanelItem reorders the queue. The queue is a tab now, so this only has
+// work to do while that tab is the one on screen.
 func (m *Model) movePanelItem(delta int) {
-	if m.panel != PanelQueue {
+	if m.tab != tabQueue {
 		return
 	}
-	from := m.panelCursor
+	from := m.queue.Cursor()
 	to := from + delta
 	if to < 0 || to >= m.queue.Len() {
 		return
 	}
 	if m.queue.Move(from, to) {
-		m.panelCursor = to
+		m.queue.SetCursor(to)
 		m.notice = okNotice("moved in queue", "", "")
 	}
 }
@@ -638,12 +602,6 @@ func (m *Model) movePanelItem(delta int) {
 func (m *Model) enqueuePanelAll() {
 	var songs []models.Song
 	switch m.panel {
-	case PanelQueue:
-		return
-	case PanelFavorites:
-		songs = m.favs.Songs()
-	case PanelHistory:
-		songs = m.hist.Songs()
 	case PanelPlaylists:
 		if m.plLevel == 1 {
 			if pl := m.currentPlaylist(); pl != nil {

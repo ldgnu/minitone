@@ -108,11 +108,11 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		m.changeVolume(-5)
 		return true, nil, false
 	case actQueue:
-		return true, m.openPanelCmd(PanelQueue), false
+		return true, m.switchTab(tabQueue), false
 	case actFavorites:
-		return true, m.openPanelCmd(PanelFavorites), false
+		return true, m.switchTab(tabFavorites), false
 	case actHistory:
-		return true, m.openPanelCmd(PanelHistory), false
+		return true, m.switchTab(tabHistory), false
 	case actLibrary:
 		return true, m.openPanelCmd(PanelLibrary), false
 	case actPlaylists:
@@ -175,13 +175,13 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		return true, m.prevTabKey(), false
 	case "up":
 		m.focus = FocusList
-		m.moveCursor(-1)
+		m.moveTab(-1)
 		mv, c := m.maybeFetchThumb()
 		*m = mv
 		return true, c, false
 	case "down":
 		m.focus = FocusList
-		m.moveCursor(1)
+		m.moveTab(1)
 		mv, c := m.maybeFetchThumb()
 		*m = mv
 		return true, c, false
@@ -245,11 +245,6 @@ func (m *Model) openPanelCmd(p Panel) tea.Cmd {
 		return nil
 	}
 	switch p {
-	case PanelFavorites:
-		if m.favs.Len() == 0 {
-			m.notice = infoNotice("no favorites yet", "press f on a track to add one", "")
-			return nil
-		}
 	case PanelPlaylists:
 		if m.playls == nil || m.playls.Len() == 0 {
 			m.notice = infoNotice("no playlists yet", "they are created from taste_genres/artists on start", "")
@@ -257,16 +252,6 @@ func (m *Model) openPanelCmd(p Panel) tea.Cmd {
 		}
 		m.plLevel = 0
 		m.plIndex = 0
-	case PanelHistory:
-		if m.hist.Len() == 0 {
-			m.notice = infoNotice("history is empty", "play something first", "")
-			return nil
-		}
-	case PanelQueue:
-		if m.queue.Len() == 0 {
-			m.notice = infoNotice("queue is empty", "press a on a result", "")
-			return nil
-		}
 	case PanelLibrary:
 		m.startScanCmd()
 	}
@@ -381,7 +366,7 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 		return m, m.playPrev()
 	case "b":
 		return m, m.playNext()
-	case "x":
+	case "x", "c":
 		return m, m.togglePause()
 	case "v":
 		m.stop()
@@ -408,7 +393,7 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 			m.showDetails()
 			return m, nil
 		case actDelete:
-			m.removePlayingFromQueue()
+			m.removeFromTab()
 			return m, nil
 		case actClearQueue:
 			m.clearQueue()

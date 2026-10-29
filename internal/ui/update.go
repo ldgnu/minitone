@@ -924,6 +924,29 @@ func (m *Model) showDetails() {
 }
 
 // removePlayingFromQueue drops the playing track from the queue.
+// removeFromTab removes the row under the cursor from whichever list the one
+// pane is showing. It replaces the old per-panel delete: one key, one meaning,
+// and the meaning is "the row I am looking at".
+func (m *Model) removeFromTab() {
+	switch m.tab {
+	case tabQueue:
+		m.removePlayingFromQueue()
+	case tabFavorites, tabHistory:
+		song := m.selectedTabSong()
+		if song == nil {
+			return
+		}
+		if m.tab == tabFavorites {
+			if m.favs != nil && m.favs.Remove(song.Key()) {
+				m.notice = okNotice("☆ removed from favorites", "", "")
+			}
+		} else if m.hist != nil && m.hist.RemoveAt(m.tabPos) {
+			m.notice = okNotice("removed from history", "", "")
+		}
+		m.clampTabPos()
+	}
+}
+
 func (m *Model) removePlayingFromQueue() {
 	cur := m.queue.Cursor()
 	if cur < 0 {
@@ -946,9 +969,6 @@ func (m *Model) clearQueue() {
 	}
 	n := m.queue.Len()
 	m.queue.Clear()
-	if m.panel == PanelQueue {
-		m.panel = PanelNone
-	}
 	m.panelCursor = 0
 	m.notice = okNotice(fmt.Sprintf("queue cleared (%d tracks)", n), "", "")
 }
@@ -1056,12 +1076,6 @@ func (m Model) activeSource() string {
 
 func (m Model) panelLen() int {
 	switch m.panel {
-	case PanelQueue:
-		return m.queue.Len()
-	case PanelFavorites:
-		return m.favs.Len()
-	case PanelHistory:
-		return m.hist.Len()
 	case PanelPlaylists:
 		if m.plLevel == 1 {
 			if pl := m.currentPlaylist(); pl != nil {

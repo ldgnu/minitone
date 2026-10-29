@@ -107,6 +107,7 @@ an empty or missing file works.
   "theme": "fallout",
   "volume": 70,
   "library_paths": ["/home/you/Music"],
+  "apple_music": true,
   "taste_genres": ["hardcore", "uptempo"],
   "taste_artists": ["Angerfist", "Miss K8"],
   "weekly_refresh_days": 7,
@@ -123,6 +124,8 @@ an empty or missing file works.
 | `theme` | `terminal` | Any theme name from the list above |
 | `volume` | `70` | 0–100 |
 | `library_paths` | `~/Music` if present | Local library roots |
+| `apple_music` | `true` | Apple Music as a source. The browser only starts on the first Apple tab. |
+| `apple_profile` | `~/.config/minitone/apple` | Chromium profile that holds the Apple session. |
 | `taste_genres` / `taste_artists` | `["hardcore","uptempo"]` fallback | Your Apple Music reference → seeds Playlists |
 | `weekly_refresh_days` | `7` | Auto-refresh interval for playlists |
 | `restore_session` | `true` | Remember queue, position, volume, shuffle, repeat |
@@ -178,21 +181,32 @@ minitone --help
 ```
 
 Type to search. Results stream in **per source**, so a slow source never blocks
-the others. Press `tab` to move from the search box into the results and use
-the single-key shortcuts.
+the others.
 
-### Two focus modes
+### One pane, tabs on top
 
-This is the one thing worth understanding before the key list.
+There is one list. Everything else — the queue, your favourites, Apple's
+shelves — is a tab beside it, reached by a digit or with `tab` and left the same
+way. That is deliberate: a second permanent pane costs rows every moment nobody
+is reading it, and it asks a question on every keystroke — *which pane am I in?*
+With one list there is nothing to guess.
 
-| Mode | What keys do |
-|------|--------------|
-| **Search** (default) | Every printable key is typed. Arrows / `tab` / `enter` jump to the results. |
-| **Browse** | `j k` navigate, `f a d i c J K n p s m` act. Any *other* printable key returns to typing. |
+| Tab | What it is |
+|-----|------------|
+| `1` Todo | every source: YouTube, radio, Navidrome, local, Apple |
+| `2` Songs · `3` Albums · `4` Artists | Apple Music catalogue search |
+| `5` Playlists · `6` Liked · `7` Nuevo | Apple Music, your account |
+| `8` Cola | the queue, in play order |
+| `9` Favs · `0` Hist | favourites and history |
 
-That is how a search term can contain `s`, `d` or `n` (as in "depeche mode")
-while those same keys remain shortcuts: press `esc` to go back to the search
-box, or just start typing a different letter.
+`enter` on an album or a playlist opens its track list; `esc` goes back one step.
+
+### The filter is the only mode
+
+`/` — or simply typing — puts the caret in the filter at the top. `esc` takes it
+out without losing what you wrote. Nothing needs to be switched: the same box
+searches when the tab is Todo and narrows an already-loaded list on the other
+tabs.
 
 ### Search prefixes
 
@@ -209,65 +223,67 @@ Restrict a query to one source without touching the selector:
 
 ### Keys
 
-**Search**
+`enter` opens or plays · `esc` goes back one step · `?` lists everything.
+
+**Moving**
 
 | Key | Action |
 |-----|--------|
-| type | Search (all sources) |
-| `/youtube term` etc. | Search one source |
-| `backspace` | Delete a character |
-| `esc` | Clear the query |
-| `tab` / `shift+tab` | Move into results / cycle source group |
-| `↑` `↓` | Move into results and navigate |
+| `j` `k` `↑` `↓` | move in the list |
+| `tab` / `shift+tab` | next / previous tab |
+| `1` … `9` `0` | jump to a tab |
+| `/` or any letter | put the caret in the filter |
+| `enter` | play the row, or open the album / playlist / artist |
+| `esc` | leave the filter · close a collection · close an overlay |
 
-**Browse**
-
-| Key | Action |
-|-----|--------|
-| `enter` | Play the highlighted result (+ queue) |
-| `j` / `k` / `↑` / `↓` | Navigate |
-| `a` | Add to queue |
-| `A` | Add all results to queue (skips duplicates) |
-| `f` | Add/remove favorite |
-| `i` | Track details |
-| `d` | Remove the playing track from the queue |
-| `c` | Clear the queue |
-| `J` / `K` | Move the playing track up / down |
-| `n` / `p` | Next / previous track |
-| `s` | Stop |
-| `m` | Mute |
-
-**Playback** (work anywhere)
+**Playback** (works from the list)
 
 | Key | Action |
 |-----|--------|
-| `space` | Play / pause (in Browse; types a space while searching) |
-| `←` / `→` | Seek ∓5s |
-| `+` / `-` | Volume |
-| `ctrl+u` | Shuffle |
-| `ctrl+r` | Repeat off → all → one |
-| `ctrl+t` | Cycle theme |
-| `ctrl+v` | Video mode (YouTube in an mpv window) |
+| `space` `x` `c` | play / pause |
+| `z` / `b` | previous / next track |
+| `n` / `p` | next / previous too |
+| `←` / `→` | seek ∓5s |
+| `+` / `-` | volume |
+| `m` | mute |
+| `v` | stop |
+| `a` / `A` | queue the row / queue the whole list |
+| `f` | favourite |
+| `d` | remove the row from the list you are looking at |
+| `X` | clear the queue |
 
-**Panels**
+**App**
 
-| Key | Panel |
-|-----|-------|
-| `ctrl+j` | Queue |
-| `ctrl+f` | Favorites |
-| `ctrl+h` | History |
-| `ctrl+l` | Local library |
-| `ctrl+/` | Help |
-| `ctrl+s` | Rescan the library |
+| Key | Action |
+|-----|--------|
+| `ctrl+a` | connect Apple Music / sign in |
+| `ctrl+b` | grow the player in place (cover, queue, spectrum) |
+| `ctrl+l` / `ctrl+p` | local library / playlists |
+| `ctrl+s` | rescan the library |
+| `ctrl+t` | cycle theme |
+| `ctrl+v` | video mode (YouTube in an mpv window) |
+| `?` | help |
+| `q` / `ctrl+c` | quit |
 
-Inside a panel: `↑↓`/`j k` navigate · `enter` play · `a` enqueue · `A` enqueue
-all · `f` favorite · `d` remove · `J K` move (queue) · `c` clear (queue) ·
-`esc` close.
+`~/.config/minitone/config.json` can rebind most of them under `keybindings`.
 
-`esc` always means *back*, one step at a time: dismiss an error → leave Browse →
-close a panel → step out of a library section → clear the query.
+### Apple Music
 
-`q` quits from Browse and from an empty search box; `ctrl+c` always quits.
+Apple Music is a first-class source: the catalogue, your library, your playlists
+and Apple's own generated lists, all searchable from the same box.
+
+How it works, because it is unusual: Apple's full tracks are HLS encrypted with
+Widevine, and on Linux the only Widevine CDM ships inside Chromium. So playback
+happens inside a **hidden Chromium** running `music.apple.com`, driven through
+MusicKit; minitone owns the queue and the interface, Apple's player owns the
+audio. Nothing is decrypted or downloaded — it is the licensed web player with a
+terminal face.
+
+First run: `ctrl+a` (or `minitone --apple-login`) connects and, if there is no
+session yet, opens a visible window to sign in. The session lives in its own
+Chromium profile at `~/.config/minitone/apple`, so it is not shared with any
+other client. The engine starts lazily: if you never open an Apple tab, no
+browser is launched.
 
 ### Playlists (taste + weekly discovery)
 

@@ -86,38 +86,34 @@ func main() {
 			fmt.Print(`minitone — TUI music player
 
 Usage:
-  minitone              start the player
-  minitone --version    print version
+  minitone                    start the player
+  minitone --apple-login      connect Apple Music (opens a sign-in window)
   minitone --import-playlist <youtube-URL> [name]
-                        import a public YouTube playlist into Playlists
-  minitone --apple-login
-                        connect Apple Music once (opens a login window)
-  minitone --help       this help
+  minitone --version · --help
+  minitone --screenshot <scenario> [w] [h] [theme]
 
 Sources: YouTube, Radio Browser, Navidrome, Apple Music, local library,
-         favorites, playlists.
+         favorites, history, playlists.
+
+One pane, tabs on top:
+  1 Todo        2 Songs       3 Albums    4 Artists   5 Playlists
+  6 Liked       7 Nuevo       8 Cola      9 Favs      0 Hist
+
+Move     j k ↑ ↓        Open/play  enter        Back  esc
+Tabs     tab / 1-0
+Filter   / or just type anything
+Play     space x c (pause) · z b (prev/next) · v (stop)
+Volume   + -  ·  seek ← →
+
+The filter is the only mode: typing always goes to it, esc takes the caret
+out. Nothing useful is hidden behind a chord; ? lists everything.
 
 Config: ~/.config/minitone/config.json
-          taste_genres: ["hardcore","uptempo"]  (your Apple Music reference)
-          taste_artists: ["Angerfist"]
-Data:   ~/.config/minitone/favorites.json
-        ~/.config/minitone/history.json
-        ~/.config/minitone/playlists.json
+Data:   ~/.config/minitone/{favorites,history,playlists}.json
+Apple:  ~/.config/minitone/apple (its own Chromium profile)
 
-Two focus modes:
-  search  type to search · tab/enter browse results · esc clear
-  browse  j k move · enter play · a queue · A queue all · f favorite
-          i details · d remove · c clear · J K move in queue
-          n/p next/prev · s stop · space pause · esc back to search
-
-Anywhere:
-  ctrl+j queue · ctrl+f favorites · ctrl+h history · ctrl+l library
-  ctrl+p playlists · ctrl+s rescan library · ctrl+t theme · ctrl+v video · ctrl+r repeat
-  ctrl+u shuffle · ctrl+/ help · q quit · ctrl+c always quits
-
-Search prefixes:  /search /youtube /radio /navidrome /local /fav  + term
-
-Requires: mpv, yt-dlp (for YouTube)
+Requires: mpv, yt-dlp (for YouTube); Apple Music needs a subscription and
+          a Chromium-family browser (google-chrome-stable, chromium, brave).
 `)
 			return
 		}

@@ -138,7 +138,9 @@ func NewKeyMap() KeyMap {
 		Favorite:   binding{"f", "favorite"},
 		Details:    binding{"i", "details"},
 		Delete:     binding{"d", "remove"},
-		ClearQueue: binding{"c", "clear queue"},
+		// cliamp's c is pause, and pause is what a hand reaches for; clearing
+		// the queue is destructive and gets a deliberate chord.
+		ClearQueue: binding{"X", "clear queue"},
 		MoveUp:     binding{"J", "move up"},
 		MoveDown:   binding{"K", "move down"},
 		NextKey:    binding{"n", "next"},
@@ -299,23 +301,6 @@ func (m Model) hintsFor() []hint {
 func (m Model) panelHints() []hint {
 	k := m.keys
 	switch m.panel {
-	case PanelQueue:
-		return []hint{
-			{k.Enter.key, "play"},
-			{k.Delete.key, "remove"},
-			{hintKey(k.MoveUp), "move"},
-			{k.EnqueueAll.key, "enqueue all"},
-			{k.ClearQueue.key, "clear"},
-			{k.Esc.key, "close"},
-		}
-	case PanelFavorites, PanelHistory:
-		return []hint{
-			{k.Enter.key, "play"},
-			{k.Enqueue.key, "enqueue"},
-			{k.Favorite.key, "favorite"},
-			{k.Delete.key, "remove"},
-			{k.Esc.key, "close"},
-		}
 	case PanelPlaylists:
 		return []hint{
 			{k.Enter.key, "open/play"},
@@ -385,51 +370,53 @@ func helpLabel(b binding) string {
 func (m Model) helpRows() []helpRow {
 	k := m.keys
 	rows := []helpRow{
-		{"── search ──", ""},
-		{"type", "search (all sources)"},
-		{"/youtube term", "search only YouTube"},
-		{"/radio term", "search only Radio Browser"},
-		{"/local term", "search only the local library"},
-		{"esc", "clear search / back to search"},
-		{k.Tab.key, "next source group · next panel"},
-		{"↑ ↓ j k", "move in results"},
+		{"── buscar ──", ""},
+		{"escribí", "busca en todas las fuentes"},
+		{"/", "poner el caret en el filtro"},
+		{"/yt term", "solo YouTube"},
+		{"/radio term", "solo Radio Browser"},
+		{"/local term", "solo la biblioteca local"},
+		{"esc", "salir del filtro (no borra lo escrito)"},
 
-		{"── playback ──", ""},
-		{k.Enter.key, "play selected"},
-		{helpLabel(k.Space), "play / pause"},
-		{k.NextKey.key + " / " + k.PrevKey.key, "next / previous track"},
+		{"── pestañas ──", ""},
+		{"1", "Todo · todas las fuentes"},
+		{"2 / 3 / 4", "Songs / Albums / Artists (Apple Music)"},
+		{"5 / 6 / 7", "Playlists / Liked / Nuevo (Apple Music)"},
+		{"8 / 9 / 0", "Cola / Favoritos / Historial"},
+		{k.Tab.key + " / shift+tab", "siguiente / anterior"},
+		{"↑ ↓ j k", "mover en la lista"},
+		{k.Enter.key, "abrir un disco o playlist · reproducir un tema"},
+
+		{"── reproducir ──", ""},
+		{helpLabel(k.Space) + " / x / c", "play / pausa"},
+		{"z / b", "tema anterior / siguiente"},
+		{k.NextKey.key + " / " + k.PrevKey.key, "también next / prev"},
 		{helpLabel(k.Left) + " / " + helpLabel(k.Right), "seek -5s / +5s"},
-		{k.Plus.key + " / " + k.Minus.key, "volume"},
+		{k.Plus.key + " / " + k.Minus.key, "volumen"},
 		{k.Mute.key, "mute"},
-		{k.Stop.key, "stop"},
+		{"v", "stop"},
 
-		{"── queue ──", ""},
-		{k.Enqueue.key, "add selected to queue"},
-		{k.EnqueueAll.key, "add all results"},
-		{k.Queue.key, "open queue"},
-		{k.MoveUp.key + " / " + k.MoveDown.key, "move queue item"},
-		{k.Delete.key, "remove from queue"},
-		{k.ClearQueue.key, "clear queue"},
+		{"── cola y listas ──", ""},
+		{k.Enqueue.key, "agregar a la cola"},
+		{k.EnqueueAll.key, "agregar todo lo de la lista"},
+		{k.Delete.key, "sacar el tema de la lista actual"},
+		{k.ClearQueue.key, "vaciar la cola (a propósito)"},
+		{k.MoveUp.key + " / " + k.MoveDown.key, "mover en la cola"},
 		{k.Shuffle.key, "shuffle"},
 		{k.Repeat.key, "repeat off → all → one"},
 
-		{"── library ──", ""},
-		{k.Apple.key, "connect Apple Music / sign in"},
-		{k.Player.key, "big player + spectrum"},
-		{k.Library.key, "browse local library"},
-		{k.Playlists.key, "playlists (taste + weekly)"},
-		{k.Rescan.key, "rescan library"},
-		{k.Favorite.key, "add/remove favorite"},
-		{k.Details.key, "track details"},
-		{k.Favorites.key, "favorites"},
-		{k.History.key, "history"},
-
 		{"── app ──", ""},
-		{k.Theme.key, "cycle theme"},
-		{k.Video.key, "video mode"},
-		{"? / " + k.Help.key, "this help"},
-		{k.QuitKey.key, "quit (browse mode)"},
-		{k.Quit.key, "quit (always works)"},
+		{k.Apple.key, "conectar Apple Music / iniciar sesión"},
+		{k.Player.key, "player grande + espectro"},
+		{k.Library.key, "biblioteca local"},
+		{k.Playlists.key, "playlists por gusto"},
+		{k.Rescan.key, "reescanear biblioteca"},
+		{k.Favorite.key, "marcar/desmarcar favorito"},
+		{k.Details.key, "detalles del tema"},
+		{k.Theme.key, "cambiar tema"},
+		{k.Video.key, "modo video"},
+		{"?", "esta ayuda"},
+		{k.QuitKey.key + " / " + k.Quit.key, "salir"},
 	}
 	return rows
 }

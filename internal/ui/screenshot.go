@@ -136,23 +136,25 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		q.Add(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
 		q.Add(radio("Jazz Radio Berlin", "jazz"))
 		q.SetCursor(2)
-		m.panel = PanelQueue
-		m.panelCursor = 2
+		m.tab = tabQueue
+		m.focus = FocusList
 
 	case "favorites":
 		favs.Add(yt("Midnight City", "M83", 244, 320))
 		favs.Add(yt("Teardrop", "Massive Attack", 320, 320))
 		favs.Add(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
 		favs.Add(radio("Jazz Radio Berlin", "jazz"))
-		m.panel = PanelFavorites
+		m.tab = tabFavorites
+		m.focus = FocusList
 
 	case "history":
 		hist.Push(yt("Midnight City", "M83", 244, 320))
 		hist.Push(yt("Strobe", "deadmau5", 600, 256))
 		hist.Push(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
 		hist.Push(radio("Lofi Radio", "lofi"))
-		m.panel = PanelHistory
-		m.panelCursor = 1
+		m.tab = tabHistory
+		m.tabPos = 1
+		m.focus = FocusList
 
 	case "library":
 		m.lib.open = true

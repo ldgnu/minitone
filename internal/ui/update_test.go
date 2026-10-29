@@ -89,14 +89,14 @@ func TestQAlwaysQuits(t *testing.T) {
 		{"with results", func(m Model) Model {
 			return results(m, "lofi", song("a"), song("b"), song("c"))
 		}, "q"},
-		{"queue panel", func(m Model) Model {
+		{"queue tab", func(m Model) Model {
 			m = results(m, "lofi", song("a"))
 			m.queue.Add(song("a"))
-			m.panel = PanelQueue
+			m.tab = tabQueue
 			return m
 		}, "q"},
-		{"history panel", func(m Model) Model {
-			m.panel = PanelHistory
+		{"history tab", func(m Model) Model {
+			m.tab = tabHistory
 			return m
 		}, "q"},
 		{"library panel", func(m Model) Model {
@@ -320,12 +320,24 @@ func TestListFocusActions(t *testing.T) {
 		}
 	})
 
-	t.Run("c clears the queue", func(t *testing.T) {
+	t.Run("X clears the queue", func(t *testing.T) {
+		// cliamp's c is pause, so clearing moved to a deliberate chord.
 		m := results(newTestModel(t, 100, 30), "x", items...)
 		m.queue.Add(items[0])
-		m = press(t, m, "c")
+		m = press(t, m, "X")
 		if m.queue.Len() != 0 {
 			t.Fatalf("queue len %d", m.queue.Len())
+		}
+	})
+
+	t.Run("c pauses like cliamp", func(t *testing.T) {
+		m := results(newTestModel(t, 100, 30), "x", items...)
+		m.player = nil
+		// No player in tests: the key must be consumed, not typed.
+		before := m.search.query
+		m = press(t, m, "c")
+		if m.search.query != before {
+			t.Fatalf("c typed %q instead of pausing", m.search.query)
 		}
 	})
 }
@@ -391,10 +403,9 @@ func TestEscapeOrder(t *testing.T) {
 		}
 	})
 
-	t.Run("closes the panel", func(t *testing.T) {
+	t.Run("closes the overlay", func(t *testing.T) {
 		m := newTestModel(t, 100, 30)
-		m.queue.Add(song("a"))
-		m.panel = PanelQueue
+		m.panel = PanelHelp
 		m = press(t, m, "esc")
 		if m.panel != PanelNone {
 			t.Fatalf("panel %v", m.panel)
@@ -430,17 +441,17 @@ func TestQueuePanelKeys(t *testing.T) {
 		m.queue.Add(song(s))
 	}
 	m.queue.SetCursor(1)
-	m.panel = PanelQueue
-	m.panelCursor = 0
+	m.tab = tabQueue
+	m.focus = FocusList
 
 	m = press(t, m, "j")
-	if m.panelCursor != 1 {
-		t.Fatalf("panelCursor %d", m.panelCursor)
+	if m.queue.Cursor() != 2 {
+		t.Fatalf("j in the queue moves its cursor: %d", m.queue.Cursor())
 	}
 
 	m = press(t, m, "J")
-	if m.queue.Cursor() != 0 {
-		t.Fatalf("J in the queue should move the item: cursor %d", m.queue.Cursor())
+	if m.queue.Cursor() != 1 {
+		t.Fatalf("J moves the item and the cursor follows it: %d", m.queue.Cursor())
 	}
 
 	m = press(t, m, "d")
@@ -448,12 +459,9 @@ func TestQueuePanelKeys(t *testing.T) {
 		t.Fatalf("d should remove: len %d", m.queue.Len())
 	}
 
-	m = press(t, m, "c")
+	m = press(t, m, "X")
 	if m.queue.Len() != 0 {
-		t.Fatalf("c should clear: len %d", m.queue.Len())
-	}
-	if m.panel != PanelNone {
-		t.Fatal("an empty queue should close the panel")
+		t.Fatalf("X should clear: len %d", m.queue.Len())
 	}
 }
 
@@ -461,7 +469,8 @@ func TestFavoritesPanelKeys(t *testing.T) {
 	m := results(newTestModel(t, 100, 30), "x", song("a"), song("b"))
 	m.favs.Add(song("a"))
 	m.favs.Add(song("b"))
-	m.panel = PanelFavorites
+	m.tab = tabFavorites
+	m.focus = FocusList
 
 	m = press(t, m, "a")
 	if m.queue.Len() != 1 {
@@ -479,30 +488,23 @@ func TestFavoritesPanelKeys(t *testing.T) {
 	}
 }
 
-func TestEmptyPanelsExplainThemselves(t *testing.T) {
+func TestEmptyTabsExplainThemselves(t *testing.T) {
+	// An empty list is not an error: the pane says what to do about it, in
+	// place, instead of the app refusing to open the tab.
 	m := newTestModel(t, 100, 30)
-	m = press(t, m, "ctrl+j")
-	if m.panel != PanelNone {
-		t.Fatal("ctrl+j on an empty queue should not open the panel")
-	}
-	if !strings.Contains(m.notice.text, "empty") {
-		t.Fatalf("notice %q should explain the empty queue", m.notice.text)
-	}
-
-	m = press(t, m, "ctrl+f")
-	if m.panel != PanelNone {
-		t.Fatal("ctrl+f with no favorites should not open the panel")
-	}
-	if !strings.Contains(m.notice.text, "favorite") {
-		t.Fatalf("notice %q", m.notice.text)
-	}
-
-	m = press(t, m, "ctrl+h")
-	if m.panel != PanelNone {
-		t.Fatal("ctrl+h with empty history should not open the panel")
-	}
-	if !strings.Contains(m.notice.text, "history") {
-		t.Fatalf("notice %q", m.notice.text)
+	for _, tc := range []struct {
+		key  string
+		want string
+	}{
+		{"ctrl+j", "cola está vacía"},
+		{"ctrl+f", "nada por acá"},
+		{"ctrl+h", "nada por acá"},
+	} {
+		m = press(t, m, tc.key)
+		out := ScreenshotWith(m, 100, 24, "terminal")
+		if !strings.Contains(out, tc.want) {
+			t.Fatalf("%s: the empty tab must explain itself, got:\n%s", tc.key, out)
+		}
 	}
 }
 
@@ -833,15 +835,12 @@ func TestPanelReturnsFocus(t *testing.T) {
 		m.queue.Add(song("b"))
 
 		m = press(t, m, "ctrl+j")
-		if m.panel != PanelQueue {
-			t.Fatal("panel did not open")
+		if m.tab != tabQueue {
+			t.Fatal("ctrl+j must open the queue tab")
 		}
-		if m.focusBeforePanel != FocusList {
-			t.Fatal("the previous focus must be remembered")
-		}
-		m = press(t, m, "esc")
-		if m.focus != FocusList {
-			t.Fatalf("focus %v, want list", m.focus)
+		m = press(t, m, "1")
+		if m.tab != tabAll {
+			t.Fatalf("1 brings the list back, got %v", m.tab)
 		}
 		// And a single-key action still acts.
 		m = press(t, m, "n")
@@ -879,19 +878,20 @@ func TestPanelReturnsFocus(t *testing.T) {
 }
 
 // After choosing something to play, the single-key actions must keep working.
-func TestPlayFromPanelMovesFocusToList(t *testing.T) {
+func TestPlayFromQueueTabKeepsFocus(t *testing.T) {
 	m := results(newTestModel(t, 100, 30), "b", song("a"), song("b"))
 	m.queue.Add(song("a"))
 	m.queue.Add(song("b"))
-	m.panel = PanelQueue
-	m.panelCursor = 1
+	m.tab = tabQueue
+	m.focus = FocusList
+	m.queue.SetCursor(1)
 
 	m = press(t, m, "enter")
-	if m.panel != PanelNone {
-		t.Fatal("the panel must close after playing")
-	}
 	if m.focus != FocusList {
 		t.Fatalf("focus %v, want list", m.focus)
+	}
+	if m.tab != tabQueue {
+		t.Fatalf("playing from the queue must not change tab: %v", m.tab)
 	}
 }
 
@@ -913,12 +913,12 @@ func TestFocusSurvivesEnqueueOpenClose(t *testing.T) {
 	}
 
 	m = press(t, m, "ctrl+j")
-	if m.panel != PanelQueue || m.focusBeforePanel != FocusList {
-		t.Fatalf("panel=%v before=%v", m.panel, m.focusBeforePanel)
+	if m.tab != tabQueue {
+		t.Fatalf("ctrl+j must land on the queue tab, got %v", m.tab)
 	}
-	m = press(t, m, "esc")
-	if m.panel != PanelNone {
-		t.Fatal("panel did not close")
+	m = press(t, m, "1")
+	if m.tab != tabAll {
+		t.Fatal("1 should bring the list back")
 	}
 	if m.focus != FocusList {
 		t.Fatalf("focus after close = %v, want list", m.focus)
