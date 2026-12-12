@@ -1257,6 +1257,8 @@ func (m Model) panelLen() int {
 		return m.lib.len()
 	case PanelDetails:
 		return 0
+	case PanelSources:
+		return sourceRows + sourceFields
 	default:
 		return 0
 	}

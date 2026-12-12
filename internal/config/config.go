@@ -195,6 +195,42 @@ func (c *Config) HasNavidrome() bool {
 	return c.NavidromeURL != "" && c.NavidromeUser != "" && c.NavidromePass != ""
 }
 
+// PatchFile updates only the given keys in the config file, preserving every
+// other key (including ones this version does not know). The file is written
+// with 0600, like Save.
+func PatchFile(updates map[string]any) error {
+	p := configPath()
+	if p == "" {
+		return nil
+	}
+
+	raw := map[string]json.RawMessage{}
+	if data, err := os.ReadFile(p); err == nil {
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return err // never overwrite a file we cannot understand
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+
+	for key, val := range updates {
+		data, err := json.Marshal(val)
+		if err != nil {
+			return err
+		}
+		raw[key] = data
+	}
+
+	data, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(p, data, 0o600)
+}
+
 // Save writes the config to the default path (best-effort).
 func (c *Config) Save() error {
 	p := configPath()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -184,6 +185,54 @@ func New() *App {
 	keys := ui.NewKeyMap()
 	keys.Apply(cfg.KeyBindings)
 
+	// The ctrl+g panel edits this subset. PatchFile preserves every other key
+	// in the file; the in-memory config and the live clients follow.
+	saveSources := func(set ui.SourceSettings) (string, error) {
+		oldURL, oldUser, oldPass := cfg.NavidromeURL, cfg.NavidromeUser, cfg.NavidromePass
+		oldDirs := append([]string{}, cfg.LibraryPaths...)
+		if err := config.PatchFile(map[string]any{
+			"navidrome_url":  set.NavidromeURL,
+			"navidrome_user": set.NavidromeUser,
+			"navidrome_pass": set.NavidromePass,
+			"library_paths":  set.LibraryPaths,
+		}); err != nil {
+			return "", err
+		}
+		cfg.NavidromeURL, cfg.NavidromeUser, cfg.NavidromePass = set.NavidromeURL, set.NavidromeUser, set.NavidromePass
+		cfg.LibraryPaths = append([]string{}, set.LibraryPaths...)
+		for _, d := range set.LibraryPaths {
+			ls.AddDir(d)
+		}
+
+		msgs := []string{"config guardada"}
+		if lostDirs(oldDirs, set.LibraryPaths) {
+			msgs = append(msgs, "local: reiniciá para quitar carpetas")
+		}
+		navChanged := oldURL != set.NavidromeURL || oldUser != set.NavidromeUser || oldPass != set.NavidromePass
+		switch {
+		case nd != nil && navChanged:
+			msgs = append(msgs, "navidrome: reiniciá para aplicar")
+		case nd == nil && cfg.HasNavidrome():
+			sc := subsonic.NewClient(cfg.NavidromeURL, cfg.NavidromeUser, cfg.NavidromePass)
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			err := sc.PingContext(ctx)
+			cancel()
+			if err != nil {
+				msgs = append(msgs, "navidrome: no responde")
+			} else {
+				nd = navSrc.New(sc)
+				sm.AddSearcher(search.NewSearcher(search.SourceNavidrome,
+					func(ctx context.Context, query string, limit int) ([]models.Song, error) {
+						return nd.SearchContext(ctx, query, limit)
+					}))
+				msgs = append(msgs, "navidrome listo")
+			}
+		case set.NavidromeURL != "" && !cfg.HasNavidrome():
+			msgs = append(msgs, "navidrome: faltan usuario/contraseña")
+		}
+		return strings.Join(msgs, " · "), nil
+	}
+
 	var session *store.SessionStore
 	if cfg.RestoreSession {
 		session = store.DefaultSessionStore()
@@ -206,6 +255,13 @@ func New() *App {
 		Keys:          &keys,
 		DefaultSource: cfg.DefaultSource,
 		BigPlayer:     cfg.BigPlayer,
+		Sources: ui.SourceSettings{
+			NavidromeURL:  cfg.NavidromeURL,
+			NavidromeUser: cfg.NavidromeUser,
+			NavidromePass: cfg.NavidromePass,
+			LibraryPaths:  append([]string{}, cfg.LibraryPaths...),
+		},
+		SaveSources: saveSources,
 
 		SpectrumStart: startSpectrum,
 		SpectrumStop:  stopSpectrum,
@@ -258,6 +314,21 @@ func New() *App {
 		model:        m,
 		mpris:        mprisSvc,
 	}
+}
+
+// lostDirs reports whether any old library root disappeared from the new list.
+// The scanner can add roots but not forget them, so removing one needs a restart.
+func lostDirs(oldDirs, newDirs []string) bool {
+	current := make(map[string]bool, len(newDirs))
+	for _, d := range newDirs {
+		current[d] = true
+	}
+	for _, d := range oldDirs {
+		if !current[d] {
+			return true
+		}
+	}
+	return false
 }
 
 // refreshStalePlaylists refills auto playlists older than maxAge.

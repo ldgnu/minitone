@@ -704,6 +704,8 @@ func sourceAlias(name string) string {
 		return "navidrome"
 	case search.SourceLibrary:
 		return "local"
+	case search.SourceApple:
+		return "apple"
 	case search.SourceFavorites:
 		return "fav"
 	default:

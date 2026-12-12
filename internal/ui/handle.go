@@ -44,6 +44,16 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
+	// ctrl+g toggles the source configuration panel from anywhere, including
+	// over another panel: it is the one settings door.
+	if key == k.Sources.key && m.panel != PanelSources {
+		m.panelBeforeSources = m.panel
+		m.panel = PanelSources
+		m.panelCursor = 0
+		m.srcEdit = sourceEdit{}
+		return m, nil
+	}
+
 	if m.panel != PanelNone {
 		return m.handlePanelKey(key)
 	}
@@ -173,6 +183,14 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		return true, nil, false
 	case actApple:
 		return true, m.connectApple(), false
+	case actSources:
+		if m.panel != PanelSources {
+			m.panelBeforeSources = m.panel
+		}
+		m.panel = PanelSources
+		m.panelCursor = 0
+		m.srcEdit = sourceEdit{}
+		return true, nil, false
 	case actPlayer:
 		// Growing in place, not opening a screen: the list stays where it was
 		// and the player is still the same player, just taller.

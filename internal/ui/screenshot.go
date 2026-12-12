@@ -23,7 +23,7 @@ var Scenarios = []string{
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
 	"bigplayer-collapsed", "apple", "apple-playlists", "jump-album", "jump-artist",
-	"apple-art", "covers",
+	"apple-art", "covers", "fuentes",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -268,6 +268,19 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		playls.Upsert(store.Playlist{ID: "taste-hardcore", Name: "❤ hardcore", Kind: store.PlaylistTaste, Query: "hardcore", AutoRefresh: true, Tracks: []models.Song{yt("Fuck the System", "Angerfist", 300, 320), yt("Uptempo Anthem", "Miss K8", 280, 320)}})
 		playls.Upsert(store.Playlist{ID: "weekly-new", Name: "✨ Novedades semanales", Kind: store.PlaylistWeekly, Query: "hardcore uptempo new music", AutoRefresh: true, Tracks: []models.Song{yt("New Kick Order", "Rebelion", 240, 320)}})
 		m.panel = PanelPlaylists
+
+	case "fuentes":
+		// The one configuration door: one source ready (Navidrome), one not
+		// configured (local), and the password masked.
+		m.srcCfg = SourceSettings{
+			NavidromeURL:  "https://music.example",
+			NavidromeUser: "javi",
+			NavidromePass: "secret",
+		}
+		m.panel = PanelSources
+		m.panelCursor = 2
+		m.bigPlayer = false
+		m.focus = FocusList
 
 	case "covers":
 		// Three-column cover grid for the catalogue shelves. The images are

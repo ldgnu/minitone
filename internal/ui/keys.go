@@ -50,6 +50,7 @@ const (
 	actRescan        action = "rescan"
 	actApple         action = "apple"
 	actPlayer        action = "player"
+	actSources       action = "sources"
 	actQuit          action = "quit"
 )
 
@@ -96,6 +97,7 @@ type KeyMap struct {
 	Rescan     binding
 	Apple      binding
 	Player     binding
+	Sources    binding
 
 	// browse-mode single-key actions
 	Enqueue    binding
@@ -153,6 +155,7 @@ func NewKeyMap() KeyMap {
 		Rescan:    binding{"ctrl+s", "rescan library"},
 		Apple:     binding{"ctrl+a", "apple music"},
 		Player:    binding{"ctrl+b", "big player"},
+		Sources:   binding{"ctrl+g", "sources"},
 
 		Enqueue:    binding{"a", "add to queue"},
 		EnqueueAll: binding{"A", "add all results"},
@@ -229,7 +232,7 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Rescan, "rescan")
 	set(&k.Apple, "apple")
 	set(&k.Player, "player")
-	set(&k.PlayerAlt, "player_alt")
+	set(&k.Sources, "sources")
 }
 
 // resolve maps a key name to an action, using the configured bindings.
@@ -265,6 +268,7 @@ func (k KeyMap) resolve(key string) action {
 		{k.Apple, actApple},
 		{k.Player, actPlayer},
 		{k.PlayerAlt, actPlayer},
+		{k.Sources, actSources},
 	}
 	for _, p := range pairs {
 		if p.b.key == key {
@@ -380,6 +384,16 @@ func (m Model) panelHints() []hint {
 		}
 	case PanelDetails:
 		return []hint{{k.Esc.key, "cerrar"}}
+	case PanelSources:
+		if m.srcEdit.active {
+			return []hint{{k.Enter.key, "guardar"}, {k.Esc.key, "cancelar"}}
+		}
+		return []hint{
+			{"j/k", "mover"},
+			{k.Enter.key, "editar"},
+			{k.Apple.key, "apple"},
+			{k.Esc.key, "cerrar"},
+		}
 	default:
 		return []hint{{k.Esc.key, "cerrar"}}
 	}
@@ -483,6 +497,7 @@ func (m Model) helpRows() []helpRow {
 		{k.Library.key, "biblioteca local"},
 		{k.Playlists.key, "playlists por gusto"},
 		{k.Rescan.key, "reescanear biblioteca"},
+		{k.Sources.key, "configurar fuentes"},
 		{k.Favorite.key, "marcar/desmarcar favorito"},
 		{k.Details.key, "detalles del tema"},
 		{k.Theme.key, "cambiar tema"},

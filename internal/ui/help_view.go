@@ -122,6 +122,7 @@ func (m Model) helpColumns() [3][]helpRow {
 			{k.Library.key, "Biblioteca"},
 			{k.Playlists.key, "Playlists"},
 			{k.Apple.key, "Apple Music"},
+			{k.Sources.key, "fuentes"},
 			{k.Rescan.key, "rescan"},
 			{k.Favorite.key, "favorito"},
 			{k.Details.key, "detalles"},

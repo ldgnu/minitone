@@ -205,53 +205,22 @@ func (m Model) startPanelLines() []string {
 	}
 }
 
-// sourcePanelLines lists the real state of every source, problems first. The
-// list is capped at max and completed with the next scanning/player actions
-// instead of blank interior rows.
+// sourcePanelLines lists only configured sources, then the single access line
+// to ctrl+g. There are no ✕ rows: an unconfigured source is simply absent.
 func (m Model) sourcePanelLines(max int) []string {
+	if max <= 0 {
+		return nil
+	}
 	lines := make([]string, 0, max)
-	add := func(s string) {
-		if len(lines) < max {
-			lines = append(lines, s)
+	for _, name := range m.configuredSourceNames() {
+		if len(lines) >= max-1 {
+			break
 		}
+		lines = append(lines, m.styles.Item.Render(sourceAlias(name))+
+			m.styles.Dimmed.Render(" · "+m.sourceStatusText(name)))
 	}
-
-	if m.mpvMissing {
-		add(m.styles.Error.Render("✕ ") + m.styles.Dimmed.Render("mpv · instalá mpv"))
-	}
-	if m.ytdlpMissing {
-		add(m.styles.Error.Render("✕ ") + m.styles.Dimmed.Render("yt-dlp · instalá yt-dlp"))
-	}
-	for _, name := range []string{
-		search.SourceYouTube, search.SourceRadio, search.SourceNavidrome, search.SourceLibrary,
-	} {
-		add(m.sourcePanelLine(name))
-	}
-	if m.appleOK != nil {
-		status := "listo"
-		if !m.appleOK() {
-			status = "ctrl+a conectar"
-		}
-		add(m.styles.Item.Render("apple") + m.styles.Dimmed.Render(" · "+status))
-	}
-	for _, a := range []struct{ key, label string }{
-		{m.keys.Rescan.key, "rescanear biblioteca"},
-		{m.keys.Player.key, "player grande"},
-		{m.keys.HelpKey.key, "ayuda"},
-	} {
-		add(m.keyLine(a.key, a.label))
-	}
+	lines = append(lines, m.sourceAccessLine())
 	return lines
-}
-
-// sourcePanelLine is one source with its short name and current state.
-func (m Model) sourcePanelLine(name string) string {
-	alias := sourceAlias(name)
-	status, ok := m.sourceStatus(name)
-	if !ok {
-		return m.styles.Error.Render("✕ ") + m.styles.Dimmed.Render(alias+" · "+status)
-	}
-	return m.styles.Item.Render(alias) + m.styles.Dimmed.Render(" · "+status)
 }
 
 // sourceStatus resolves what a source can do right now from the model's real

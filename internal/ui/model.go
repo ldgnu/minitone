@@ -47,6 +47,7 @@ const (
 	PanelPlaylists
 	PanelDetails
 	PanelHelp
+	PanelSources
 )
 
 func (p Panel) String() string {
@@ -59,6 +60,8 @@ func (p Panel) String() string {
 		return "details"
 	case PanelHelp:
 		return "help"
+	case PanelSources:
+		return "sources"
 	default:
 		return ""
 	}
@@ -213,6 +216,8 @@ type Model struct {
 	// with esc must return you to the list you came from, not to the search box
 	// (where n/p/space would turn into typed characters).
 	focusBeforePanel Focus
+	// panelBeforeSources restores whatever was open when ctrl+g opened sources.
+	panelBeforeSources Panel
 
 	// tab is the one pane's position; tabPos is the cursor inside its list.
 	// bigPlayer grows the player bar in place instead of opening a screen.
@@ -271,6 +276,12 @@ type Model struct {
 	themeIdx int
 	styles   Styles
 
+	// srcCfg is the editable source configuration shown by the ctrl+g panel.
+	// saveSources writes it (the app patches the config file and hot-applies).
+	srcCfg      SourceSettings
+	saveSources func(SourceSettings) (string, error)
+	srcEdit     sourceEdit
+
 	notice       notice
 	confirm      confirmState
 	spinnerFrame int
@@ -301,6 +312,16 @@ type Model struct {
 	scanCh      chan library.ScanStatus
 
 	keys KeyMap
+}
+
+// SourceSettings is the subset of config.json the ctrl+g panel edits. It is a
+// value the UI can hold and the app can persist without the UI learning how to
+// read or patch the config file.
+type SourceSettings struct {
+	NavidromeURL  string
+	NavidromeUser string
+	NavidromePass string
+	LibraryPaths  []string
 }
 
 // SearchRunner is the part of search.Manager the UI uses.
@@ -343,6 +364,11 @@ type Deps struct {
 	DefaultSource string
 	// BigPlayer starts with the expanded player when the terminal fits.
 	BigPlayer bool
+	// Sources is the initial source configuration, and SaveSources persists
+	// and hot-applies the edited values. SaveSources returns a human notice
+	// about what was applied immediately (empty when nothing needs saying).
+	Sources     SourceSettings
+	SaveSources func(SourceSettings) (string, error)
 	// MprisNextCh / MprisPrevCh receive a token when playerctl (or any MPRIS
 	// client) asks for Next/Previous. They mirror the n/p keys: the same queue
 	// advance runs inside the TUI update loop so the UI stays consistent.
@@ -455,6 +481,8 @@ func New(d Deps) Model {
 		themeIdx:         ThemeIndex(d.Theme),
 		keys:             NewKeyMap(),
 		bigPlayer:        d.BigPlayer,
+		srcCfg:           d.Sources,
+		saveSources:      d.SaveSources,
 		restoreSessionOn: d.Restore,
 		thumbs:           map[string]image.Image{},
 		focus:            FocusSearch,

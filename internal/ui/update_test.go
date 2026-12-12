@@ -54,7 +54,7 @@ var ctrlKeys = map[string]tea.KeyType{
 	"j": tea.KeyCtrlJ, "k": tea.KeyCtrlK, "l": tea.KeyCtrlL, "n": tea.KeyCtrlN,
 	"p": tea.KeyCtrlP, "r": tea.KeyCtrlR, "s": tea.KeyCtrlS, "t": tea.KeyCtrlT,
 	"u": tea.KeyCtrlU, "v": tea.KeyCtrlV, "d": tea.KeyCtrlD, "b": tea.KeyCtrlB,
-	"x": tea.KeyCtrlX,
+	"x": tea.KeyCtrlX, "g": tea.KeyCtrlG,
 }
 
 // press sends a key and returns the updated model.
