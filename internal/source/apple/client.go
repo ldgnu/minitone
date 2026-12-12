@@ -82,6 +82,33 @@ func (c *songCache) get(load func() ([]models.Song, error)) ([]models.Song, erro
 	return songs, err
 }
 
+// libraryCache keeps the whole Library() answer: songs, albums and playlists
+// come from one CDP call and share one TTL.
+type libraryCache struct {
+	mu     sync.Mutex
+	res    appleeng.SearchResults
+	err    error
+	at     time.Time
+	filled bool
+}
+
+func (c *libraryCache) get(load func() (appleeng.SearchResults, error)) (appleeng.SearchResults, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.filled {
+		ttl := groupsTTL
+		if c.err != nil {
+			ttl = groupsErrTTL
+		}
+		if time.Since(c.at) < ttl {
+			return c.res, c.err
+		}
+	}
+	res, err := load()
+	c.res, c.err, c.at, c.filled = res, err, time.Now(), true
+	return res, err
+}
+
 // Snapshot is the cheap, cached view of the player. The UI reads it several
 // times per second while drawing, so it never touches the browser: State() is
 // expensive and blocking.
@@ -92,19 +119,35 @@ type Snapshot struct {
 	Volume                   int
 }
 
+// appleEngine is the part of *appleeng.Engine the source uses. It is an
+// interface so shelf/group mapping can be tested without launching a browser.
+type appleEngine interface {
+	State() (appleeng.State, error)
+	Lost() bool
+	Search(term string) (appleeng.SearchResults, error)
+	Library() (appleeng.SearchResults, error)
+	Recommendations() ([]appleeng.Track, error)
+	Collection(kind, id string) ([]appleeng.Track, error)
+	Play(kind, id string) error
+	PlayPause() error
+	SeekTo(d time.Duration) error
+	SetVolume(v int) error
+	Close()
+}
+
 // Client is the Apple Music source: one engine, one poller, one snapshot.
 // Commands go straight to the engine, which serialises them internally, so the
 // type is safe for concurrent use.
 type Client struct {
-	eng *appleeng.Engine
+	eng appleEngine
 
 	mu   sync.RWMutex
 	snap Snapshot // zero until the first poll lands
 
-	// lib and picks are the account-wide lists behind Groups.Liked and
-	// Groups.New; see songCache for why they are cached.
-	lib   songCache
-	picks songCache
+	// account and picks are the account-wide data behind the shelves; see
+	// libraryCache/songCache for why they are cached.
+	account libraryCache
+	picks   songCache
 
 	// first is closed by the first successful poll. Snapshot readers that
 	// cannot act on a zero value (the --apple-login check) wait on it instead
@@ -250,6 +293,16 @@ func (c *Client) GroupsContext(ctx context.Context, term string) (Groups, error)
 		g.Albums = toSongs(res.Albums)
 		g.Playlists = toSongs(res.Playlists)
 		g.Artists = toSongs(res.Artists)
+	} else {
+		// No term means "show me what I own": the account's own playlists and
+		// albums, which live under /v1/me and open with their p./l. ids. A
+		// term is an explicit catalogue search and keeps the old behaviour.
+		lib, err := c.library()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("apple library: %w", err))
+		}
+		g.Playlists = toSongs(lib.Playlists)
+		g.Albums = toSongs(lib.Albums)
 	}
 
 	// A cancelled search must not sit through two more browser round trips.
@@ -282,16 +335,26 @@ func (c *Client) GroupsContext(ctx context.Context, term string) (Groups, error)
 	return g, nil
 }
 
+// library is the cached /v1/me answer: songs, albums and playlists from one
+// CDP round trip. A partial answer is kept; a total failure is returned.
+func (c *Client) library() (appleeng.SearchResults, error) {
+	return c.account.get(func() (appleeng.SearchResults, error) {
+		res, err := c.eng.Library()
+		if err != nil && len(res.Songs) == 0 && len(res.Albums) == 0 && len(res.Playlists) == 0 {
+			return appleeng.SearchResults{}, err
+		}
+		return res, nil
+	})
+}
+
 // likedSongs is the library's songs. The engine reports a permission problem
 // and whatever it could read together, so songs that did arrive are kept.
 func (c *Client) likedSongs() ([]models.Song, error) {
-	return c.lib.get(func() ([]models.Song, error) {
-		res, err := c.eng.Library()
-		if err != nil && len(res.Songs) == 0 {
-			return nil, err
-		}
-		return toSongs(res.Songs), nil
-	})
+	res, err := c.library()
+	if err != nil && len(res.Songs) == 0 {
+		return nil, err
+	}
+	return toSongs(res.Songs), nil
 }
 
 // recommendations is Apple's "New Music" shelf, as albums and playlists.
@@ -314,15 +377,16 @@ func toSong(t appleeng.Track) models.Song {
 		kind = "song"
 	}
 	return models.Song{
-		ID:        "apple:" + t.ID,
-		Source:    models.SourceApple,
-		SourceID:  t.ID,
-		Kind:      kind,
-		Title:     t.Title,
-		Artist:    t.Artist,
-		Album:     t.Album,
-		Duration:  int(t.Duration.Seconds()),
-		Thumbnail: t.Art,
+		ID:         "apple:" + t.ID,
+		Source:     models.SourceApple,
+		SourceID:   t.ID,
+		Kind:       kind,
+		Title:      t.Title,
+		Artist:     t.Artist,
+		Album:      t.Album,
+		Duration:   int(t.Duration.Seconds()),
+		TrackCount: t.TrackCount,
+		Thumbnail:  t.Art,
 	}
 }
 

@@ -200,11 +200,12 @@ type Model struct {
 	width  int
 	height int
 
-	focus  Focus
-	search searchState
-	queue  *queue.Queue
-	lib    libraryState
-	panel  Panel
+	focus         Focus
+	search        searchState
+	defaultSource string
+	queue         *queue.Queue
+	lib           libraryState
+	panel         Panel
 
 	// panelCursor drives the overlay lists.
 	panelCursor int
@@ -330,6 +331,10 @@ type Deps struct {
 	Restore   bool
 	// Keys overrides the default bindings (from config keybindings).
 	Keys *KeyMap
+	// DefaultSource is the configured search restriction ("apple", "local"…).
+	// It is reapplied on every plain Todo search; without it the first search
+	// would clear the manager's startup restriction.
+	DefaultSource string
 	// MprisNextCh / MprisPrevCh receive a token when playerctl (or any MPRIS
 	// client) asks for Next/Previous. They mirror the n/p keys: the same queue
 	// advance runs inside the TUI update loop so the UI stays consistent.
@@ -421,6 +426,7 @@ func New(d Deps) Model {
 		playls:           d.Playlists,
 		session:          d.Session,
 		search:           newSearchState(),
+		defaultSource:    d.DefaultSource,
 		searchCh:         searchEvents,
 		endedCh:          ended,
 		mprisNextCh:      d.MprisNextCh,

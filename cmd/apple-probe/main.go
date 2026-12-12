@@ -22,6 +22,7 @@ func main() {
 	dir := flag.String("profile", "", "chromium profile dir (default: config)")
 	st := flag.Bool("state", false, "only print player state")
 	groups := flag.Bool("groups", false, "print every shelf")
+	playlists := flag.Bool("playlists", false, "print the account's library playlists (no term)")
 	coll := flag.String("collection", "", "album:<id> or playlist:<id> to list")
 	play := flag.String("play", "", "play this catalogue id, then watch the state")
 	flag.Parse()
@@ -44,6 +45,19 @@ func main() {
 	s := c.Snapshot()
 	fmt.Printf("authed=%v playing=%v now=%q/%q vol=%d\n", s.Authed, s.Playing, s.Title, s.Artist, s.Volume)
 	if *st {
+		return
+	}
+
+	if *playlists {
+		// No term means the account's own library, not a catalogue search.
+		g, err := c.GroupsContext(context.Background(), "")
+		fmt.Printf("library playlists: %d err=%v\n", len(g.Playlists), err)
+		for i, s := range g.Playlists {
+			if i >= 100 {
+				break
+			}
+			fmt.Printf("  %2d. %-40.40s tracks=%d id=%s\n", i+1, s.Title, s.TrackCount, s.SourceID)
+		}
 		return
 	}
 

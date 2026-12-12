@@ -392,6 +392,7 @@ func (m Model) helpRows() []helpRow {
 		{"/yt term", "solo YouTube"},
 		{"/radio term", "solo Radio Browser"},
 		{"/local term", "solo la biblioteca local"},
+		{"/apple term", "solo Apple Music"},
 		{"esc", "salir del filtro (no borra lo escrito)"},
 
 		{"── pestañas ──", ""},

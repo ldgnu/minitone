@@ -26,6 +26,7 @@ type Track struct {
 	ID, Title, Artist, Album string
 	Kind                     string // song | album | playlist | artist
 	Duration                 time.Duration
+	TrackCount               int
 	Art                      string // artwork URL template with {w}/{h} placeholders
 }
 
@@ -450,14 +451,16 @@ type jsTrack struct {
 	Album  string `json:"album"`
 	Kind   string `json:"kind"`
 	DurMs  int    `json:"durMs"`
+	Count  int    `json:"count"`
 	Art    string `json:"art"`
 }
 
 func (t jsTrack) track() Track {
 	return Track{
 		ID: t.ID, Title: t.Title, Artist: t.Artist, Album: t.Album, Kind: t.Kind,
-		Duration: time.Duration(t.DurMs) * time.Millisecond,
-		Art:      t.Art,
+		Duration:   time.Duration(t.DurMs) * time.Millisecond,
+		TrackCount: t.Count,
+		Art:        t.Art,
 	}
 }
 

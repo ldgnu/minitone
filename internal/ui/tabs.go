@@ -410,14 +410,16 @@ func (m Model) renderRows(w, h int, songs []models.Song, cursor int) string {
 		mark := "  "
 		style := m.styles.Item
 		if i == cursor {
-			mark = m.styles.CursorMark.String() + " "
+			mark = m.styles.CursorMark.Render("▸ ")
 			style = m.styles.Selected
 		}
 		meta := s.Artist
-		if s.Kind == "song" && s.Album != "" {
+		switch {
+		case s.Kind == "song" && s.Album != "":
 			meta = s.Artist + " · " + s.Album
-		}
-		if s.Kind == "artist" {
+		case (s.Kind == "playlist" || s.Kind == "album") && s.TrackCount > 0:
+			meta = fmt.Sprintf("%d temas", s.TrackCount)
+		case s.Kind == "artist":
 			meta = s.Genre
 		}
 		badge := ""
@@ -461,6 +463,10 @@ func (m Model) emptyState(w int) string {
 		msg = "sin resultados"
 	case m.tabIsApple() && (m.appleOK == nil || !m.appleOK()):
 		msg = "Apple Music sin conectar · " + m.keys.Apple.key + " para iniciar sesión"
+	case m.tab == tabPlaylists:
+		msg = "no hay playlists en tu biblioteca · " + m.keys.Apple.key + " reconectar"
+	case m.tab == tabAlbums:
+		msg = "no hay álbumes en tu biblioteca · " + m.keys.Apple.key + " reconectar"
 	case m.tab == tabQueue:
 		msg = "la cola está vacía · enter en cualquier tema para agregarlo"
 	}

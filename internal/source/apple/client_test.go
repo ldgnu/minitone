@@ -106,3 +106,139 @@ func TestPollErrorDetectsLostBrowser(t *testing.T) {
 		t.Fatal("markLost did not release WaitFirst")
 	}
 }
+
+// fakeEngine implements appleEngine so the shelf mapping can be driven without
+// a browser. Only the calls used by GroupsContext/Collection matter here.
+type fakeEngine struct {
+	lib       appleeng.SearchResults
+	libErr    error
+	libCalls  int
+	search    appleeng.SearchResults
+	searchErr error
+	recs      []appleeng.Track
+	recErr    error
+	coll      []appleeng.Track
+	collErr   error
+	collKind  string
+	collID    string
+}
+
+func (f *fakeEngine) State() (appleeng.State, error) { return appleeng.State{}, nil }
+func (f *fakeEngine) Lost() bool                     { return false }
+func (f *fakeEngine) Search(string) (appleeng.SearchResults, error) {
+	return f.search, f.searchErr
+}
+func (f *fakeEngine) Library() (appleeng.SearchResults, error) {
+	f.libCalls++
+	return f.lib, f.libErr
+}
+func (f *fakeEngine) Recommendations() ([]appleeng.Track, error) { return f.recs, f.recErr }
+func (f *fakeEngine) Collection(kind, id string) ([]appleeng.Track, error) {
+	f.collKind, f.collID = kind, id
+	return f.coll, f.collErr
+}
+func (f *fakeEngine) Play(string, string) error  { return nil }
+func (f *fakeEngine) PlayPause() error           { return nil }
+func (f *fakeEngine) SeekTo(time.Duration) error { return nil }
+func (f *fakeEngine) SetVolume(int) error        { return nil }
+func (f *fakeEngine) Close()                     {}
+
+// With no term, the Playlists and Albums shelves are the account's own lists,
+// not catalogue hits, and one Library() call feeds both them and Liked.
+func TestGroupsContextNoTermUsesLibrary(t *testing.T) {
+	f := &fakeEngine{
+		lib: appleeng.SearchResults{
+			Songs:     []appleeng.Track{{ID: "s.1", Kind: "song", Title: "Liked"}},
+			Albums:    []appleeng.Track{{ID: "l.album", Kind: "album", Title: "My Album", TrackCount: 10}},
+			Playlists: []appleeng.Track{{ID: "p.list", Kind: "playlist", Title: "My List", TrackCount: 42}},
+		},
+		search: appleeng.SearchResults{
+			Playlists: []appleeng.Track{{ID: "catalog", Kind: "playlist", Title: "Catalogue List"}},
+		},
+	}
+	c := newBare()
+	c.eng = f
+
+	g, err := c.GroupsContext(context.Background(), "")
+	if err != nil {
+		t.Fatalf("GroupsContext: %v", err)
+	}
+	if len(g.Playlists) != 1 || g.Playlists[0].Title != "My List" {
+		t.Fatalf("playlists = %+v, want the library list", g.Playlists)
+	}
+	if g.Playlists[0].SourceID != "p.list" || g.Playlists[0].TrackCount != 42 {
+		t.Fatalf("playlist lost its id/count: %+v", g.Playlists[0])
+	}
+	if len(g.Albums) != 1 || g.Albums[0].Title != "My Album" || g.Albums[0].TrackCount != 10 {
+		t.Fatalf("albums = %+v, want the library album", g.Albums)
+	}
+	if len(g.Liked) != 1 || g.Liked[0].Title != "Liked" {
+		t.Fatalf("liked = %+v", g.Liked)
+	}
+	if len(g.Songs) != 0 {
+		t.Fatalf("a no-term browse must not run the catalogue search: %+v", g.Songs)
+	}
+	if f.libCalls != 1 {
+		t.Fatalf("Library() calls = %d, want one shared call", f.libCalls)
+	}
+}
+
+// A term keeps the catalogue behaviour on the Playlists tab.
+func TestGroupsContextTermUsesCatalogue(t *testing.T) {
+	f := &fakeEngine{
+		search: appleeng.SearchResults{
+			Playlists: []appleeng.Track{{ID: "catalog", Kind: "playlist", Title: "Catalogue List"}},
+			Albums:    []appleeng.Track{{ID: "calbum", Kind: "album", Title: "Catalogue Album"}},
+		},
+		lib: appleeng.SearchResults{
+			Playlists: []appleeng.Track{{ID: "p.list", Kind: "playlist", Title: "My List"}},
+		},
+	}
+	c := newBare()
+	c.eng = f
+
+	g, err := c.GroupsContext(context.Background(), "daft")
+	if err != nil {
+		t.Fatalf("GroupsContext: %v", err)
+	}
+	if len(g.Playlists) != 1 || g.Playlists[0].Title != "Catalogue List" {
+		t.Fatalf("playlists = %+v, want the catalogue result", g.Playlists)
+	}
+	if len(g.Albums) != 1 || g.Albums[0].Title != "Catalogue Album" {
+		t.Fatalf("albums = %+v, want the catalogue result", g.Albums)
+	}
+}
+
+// An empty library is a state, not an error: the UI shows its empty action.
+func TestGroupsContextEmptyLibrary(t *testing.T) {
+	f := &fakeEngine{}
+	c := newBare()
+	c.eng = f
+
+	g, err := c.GroupsContext(context.Background(), "")
+	if err != nil {
+		t.Fatalf("empty library should not error: %v", err)
+	}
+	if len(g.Playlists) != 0 || len(g.Albums) != 0 {
+		t.Fatalf("expected empty shelves, got %+v / %+v", g.Playlists, g.Albums)
+	}
+}
+
+// The library playlist id (p.…) must reach Collection untouched: the engine
+// picks the /v1/me endpoint from it.
+func TestCollectionPassesLibraryPlaylistID(t *testing.T) {
+	f := &fakeEngine{coll: []appleeng.Track{{ID: "s.1", Kind: "song", Title: "One More Time"}}}
+	c := newBare()
+	c.eng = f
+
+	tracks, err := c.Collection(context.Background(), "playlist", "p.42")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.collKind != "playlist" || f.collID != "p.42" {
+		t.Fatalf("Collection(%q, %q), want playlist/p.42", f.collKind, f.collID)
+	}
+	if len(tracks) != 1 || tracks[0].Title != "One More Time" {
+		t.Fatalf("tracks = %+v", tracks)
+	}
+}

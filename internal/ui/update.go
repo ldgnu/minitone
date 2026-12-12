@@ -530,10 +530,15 @@ func (m *Model) triggerSearch() tea.Cmd {
 		switch {
 		case src != "":
 			m.sm.RestrictTo([]string{src})
-		case m.search.restrict != "" && m.search.restrict != "all":
-			m.sm.RestrictTo([]string{m.sourceLabel(m.search.restrict)})
 		default:
-			m.sm.RestrictTo(nil)
+			// A plain Todo search keeps the configured default source; the
+			// manager restriction set at startup would otherwise be cleared
+			// here on the first keystroke.
+			if want := m.activeSource(); want != "" {
+				m.sm.RestrictTo([]string{want})
+			} else {
+				m.sm.RestrictTo(nil)
+			}
 		}
 		m.sm.Search(term)
 	}
@@ -1189,7 +1194,10 @@ func (m Model) activeSource() string {
 	if m.search.source != "" {
 		return m.search.source
 	}
-	if canonical, ok := search.CanonicalSource(m.search.restrict); ok {
+	if canonical, ok := search.CanonicalSource(m.search.restrict); ok && canonical != "" {
+		return canonical
+	}
+	if canonical, ok := search.CanonicalSource(m.defaultSource); ok {
 		return canonical
 	}
 	return ""

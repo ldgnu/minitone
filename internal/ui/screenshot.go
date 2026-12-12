@@ -21,7 +21,7 @@ var Scenarios = []string{
 	"welcome", "welcome-playing", "search", "playing", "queue", "favorites",
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
-	"bigplayer-collapsed", "apple",
+	"bigplayer-collapsed", "apple", "apple-playlists",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -257,6 +257,22 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		playls.Upsert(store.Playlist{ID: "taste-hardcore", Name: "❤ hardcore", Kind: store.PlaylistTaste, Query: "hardcore", AutoRefresh: true, Tracks: []models.Song{yt("Fuck the System", "Angerfist", 300, 320), yt("Uptempo Anthem", "Miss K8", 280, 320)}})
 		playls.Upsert(store.Playlist{ID: "weekly-new", Name: "✨ Novedades semanales", Kind: store.PlaylistWeekly, Query: "hardcore uptempo new music", AutoRefresh: true, Tracks: []models.Song{yt("New Kick Order", "Rebelion", 240, 320)}})
 		m.panel = PanelPlaylists
+
+	case "apple-playlists":
+		// Tab 5 with the account's own playlists: no term means "what I own",
+		// not a catalogue search. TrackCount is what the engine reports.
+		m.sources = append(m.sources, search.Source{Name: search.SourceApple, Enabled: true})
+		m.search.restrict = "apple"
+		m.tab = tabPlaylists
+		m.apple.loading = false
+		m.apple.groups = AppleGroups{
+			Playlists: []models.Song{
+				{Source: models.SourceApple, Kind: "playlist", SourceID: "p.1", Title: "Cena con amigos", TrackCount: 42},
+				{Source: models.SourceApple, Kind: "playlist", SourceID: "p.2", Title: "Running 2026", TrackCount: 18},
+				{Source: models.SourceApple, Kind: "playlist", SourceID: "p.3", Title: "Daft Punk essentials", TrackCount: 25},
+			},
+		}
+		m.focus = FocusList
 
 	case "bigplayer":
 		p.SetPreview("Instant Crush", "Daft Punk & Julian Casablancas", "Random Access Memories", "apple", 137, 337, 60)

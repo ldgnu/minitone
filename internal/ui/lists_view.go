@@ -187,7 +187,8 @@ func (m Model) renderNoResults(w, h int) string {
 	lines := []string{
 		" " + m.styles.Title.Render(truncate(fmt.Sprintf("sin resultados para “%s”", term), w-1)),
 		" " + m.styles.Dimmed.Render(truncate(fmt.Sprintf(
-			"probá otra ortografía o /youtube %s · /radio %s · /local %s", term, term, term), w-1)),
+			"probá otra ortografía o /youtube %s · /radio %s · /local %s · /apple %s",
+			term, term, term, term), w-1)),
 	}
 	third := "esc limpia el filtro"
 	if len(m.search.failuresList()) > 0 {

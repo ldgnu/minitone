@@ -19,19 +19,23 @@ type Song struct {
 	SourceID string     `json:"source_id,omitempty"`
 	// Kind is what SourceID points at, for sources where a catalogue id means
 	// different things: Apple Music uses "song", "album" or "playlist".
-	Kind      string  `json:"kind,omitempty"`
-	Title     string  `json:"title"`
-	Artist    string  `json:"artist,omitempty"`
-	Album     string  `json:"album,omitempty"`
-	Duration  int     `json:"duration,omitempty"`
-	URL       string  `json:"url,omitempty"`
-	Thumbnail string  `json:"thumbnail,omitempty"`
-	Bitrate   int     `json:"bitrate,omitempty"`
-	Format    string  `json:"format,omitempty"`
-	FilePath  string  `json:"file_path,omitempty"`
-	Score     float64 `json:"-"`
-	Genre     string  `json:"genre,omitempty"`
-	Year      int     `json:"year,omitempty"`
+	Kind     string `json:"kind,omitempty"`
+	Title    string `json:"title"`
+	Artist   string `json:"artist,omitempty"`
+	Album    string `json:"album,omitempty"`
+	Duration int    `json:"duration,omitempty"`
+	// TrackCount is how many tracks an Apple album or playlist holds. It comes
+	// from the catalogue/library attributes and is zero when the source does
+	// not report it.
+	TrackCount int     `json:"track_count,omitempty"`
+	URL        string  `json:"url,omitempty"`
+	Thumbnail  string  `json:"thumbnail,omitempty"`
+	Bitrate    int     `json:"bitrate,omitempty"`
+	Format     string  `json:"format,omitempty"`
+	FilePath   string  `json:"file_path,omitempty"`
+	Score      float64 `json:"-"`
+	Genre      string  `json:"genre,omitempty"`
+	Year       int     `json:"year,omitempty"`
 
 	// AddedAt is when the file was added/modified on disk (unix seconds).
 	// Only local library songs set it; it powers "recently added".

@@ -119,7 +119,7 @@ func (m Model) renderListPanel(w, h int, title string, rows []listRow, cursor in
 		mark := "  "
 		style := m.styles.Item
 		if i == cursor {
-			mark = m.styles.CursorMark.String() + " "
+			mark = m.styles.CursorMark.Render("▸ ")
 			style = m.styles.Selected
 		}
 
@@ -335,7 +335,7 @@ func (m Model) renderLibrarySingle(w, h int) string {
 			mark := "  "
 			style := m.styles.Item
 			if i == m.lib.cursor {
-				mark = m.styles.CursorMark.String() + " "
+				mark = m.styles.CursorMark.Render("▸ ")
 				style = m.styles.Selected
 			}
 			b.WriteString(style.Render(mark + s.Name))
@@ -354,7 +354,7 @@ func (m Model) renderLibrarySingle(w, h int) string {
 			mark := "  "
 			style := m.styles.Item
 			if i == m.lib.cursor {
-				mark = m.styles.CursorMark.String() + " "
+				mark = m.styles.CursorMark.Render("▸ ")
 				style = m.styles.Selected
 			}
 			name := m.lib.names[i]
@@ -375,7 +375,7 @@ func (m Model) renderLibrarySingle(w, h int) string {
 		mark := "  "
 		style := m.styles.Item
 		if i == m.lib.cursor {
-			mark = m.styles.CursorMark.String() + " "
+			mark = m.styles.CursorMark.Render("▸ ")
 			style = m.styles.Selected
 		}
 		meta := songMeta(song, m.compact())

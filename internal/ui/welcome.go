@@ -199,9 +199,9 @@ func (m Model) startPanelLines() []string {
 		m.keyLine("/youtube", "lofi"),
 		m.keyLine("/radio", "jazz"),
 		m.keyLine("/local", "flac"),
+		m.keyLine("/apple", "daft punk"),
 		m.keyLine(m.keys.Enter.key, "reproduce"),
 		m.keyLine(m.keys.Enqueue.key, "agrega a la cola"),
-		m.keyLine(m.keys.HelpKey.key, "ayuda completa"),
 	}
 }
 
