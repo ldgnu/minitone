@@ -297,6 +297,13 @@ func (m *Model) handleEscape() tea.Cmd {
 		m.panel = PanelNone
 		m.focus = m.focusBeforePanel
 		return nil
+	case m.apple.open != nil:
+		// Backing out of a record is one step, before leaving the list: esc
+		// always undoes exactly the last thing you did.
+		m.apple.open = nil
+		m.apple.tracks = nil
+		m.tabPos = 0
+		return nil
 	case m.notice.active() && m.notice.kind == noticeError:
 		m.notice = notice{}
 		return nil
