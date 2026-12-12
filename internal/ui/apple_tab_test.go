@@ -25,6 +25,7 @@ func TestApplePlaylistsTabWithCounts(t *testing.T) {
 		applePlaylist("Cena con amigos", "p.1", 42),
 		applePlaylist("Running 2026", "p.2", 18),
 	}
+	m.focus = FocusList
 
 	out := ScreenshotWith(m, 100, 28, "terminal")
 	for _, want := range []string{"Cena con amigos", "42 temas", "Running 2026", "18 temas"} {

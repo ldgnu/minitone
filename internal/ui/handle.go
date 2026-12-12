@@ -62,6 +62,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	// Panels are modal: Tab is the focus switch of the main view, so inside a
+	// panel it does nothing. esc is the one way out, as before.
 	if m.panel != PanelNone {
 		return m.handlePanelKey(key)
 	}
@@ -231,10 +233,11 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 	switch key {
 	case k.Enter.key:
 		return true, m.enterCmd(), false
-	case k.Tab.key:
-		return true, m.nextTabKey(), false
-	case "shift+tab":
-		return true, m.prevTabKey(), false
+	case k.Tab.key, "shift+tab":
+		// Tab is the focus switch, not a tab switch: the digits 1-0 still
+		// address the tabs. Both directions toggle because there are two panes.
+		m.toggleFocus()
+		return true, nil, false
 	case "up":
 		m.focus = FocusList
 		m.moveTab(-1)
@@ -372,22 +375,13 @@ func (m *Model) handleEscape() tea.Cmd {
 	case m.focus == FocusList:
 		m.focus = FocusSearch
 		return nil
-	case m.search.term != "" || m.search.query != "":
-		m.clearSearch()
+	case m.focus == FocusSearch:
+		// Leave the query exactly as it is; the filter is one box, not a mode.
+		m.focus = FocusList
 		return nil
 	}
 	m.focus = FocusSearch
 	return nil
-}
-
-func (m *Model) clearSearch() {
-	m.search.query = ""
-	m.search.reset()
-	if m.sm != nil {
-		m.sm.Cancel()
-	}
-	m.err = nil
-	m.notice = notice{}
 }
 
 // handleSearchKey: printable keys extend the query, backspace shortens it.
@@ -560,6 +554,11 @@ func (m *Model) moveQueueItem(delta int) {
 //  3. with a single (or no) group, cycle the source filter.
 //
 // Step 1 matters: tab must always be a predictable "move into the results".
-func (m *Model) nextTabKey() tea.Cmd { return m.stepTab(1) }
-
-func (m *Model) prevTabKey() tea.Cmd { return m.stepTab(-1) }
+// toggleFocus moves the keyboard between the filter and the list.
+func (m *Model) toggleFocus() {
+	if m.focus == FocusSearch {
+		m.focus = FocusList
+		return
+	}
+	m.focus = FocusSearch
+}

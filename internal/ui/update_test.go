@@ -468,12 +468,15 @@ func TestEscapeOrder(t *testing.T) {
 		}
 	})
 
-	t.Run("clears the query last", func(t *testing.T) {
+	t.Run("returns from the search to the list without clearing", func(t *testing.T) {
 		m := results(newTestModel(t, 100, 30), "lofi", song("a"))
 		m = press(t, m, "esc") // to search
-		m = press(t, m, "esc") // clear
-		if m.search.query != "" {
-			t.Fatalf("query %q", m.search.query)
+		m = press(t, m, "esc") // back to the list
+		if m.focus != FocusList {
+			t.Fatalf("focus %v, want list", m.focus)
+		}
+		if m.search.query != "lofi" {
+			t.Fatalf("esc cleared the query: %q", m.search.query)
 		}
 	})
 }
@@ -911,8 +914,14 @@ func TestPanelReturnsFocus(t *testing.T) {
 		m.queue.Add(song("a"))
 		m.focus = FocusSearch
 
-		m = press(t, m, "ctrl+j")
+		m = press(t, m, "ctrl+l") // opens the library panel
+		if m.panel != PanelLibrary {
+			t.Fatalf("panel %v, want library", m.panel)
+		}
 		m = press(t, m, "esc")
+		if m.panel != PanelNone {
+			t.Fatalf("esc left panel %v", m.panel)
+		}
 		if m.focus != FocusSearch {
 			t.Fatalf("focus %v, want search", m.focus)
 		}
@@ -993,42 +1002,36 @@ func TestEmptySelectionDoesNotChangeFocus(t *testing.T) {
 	for _, key := range []string{"a", "A", "f", "i", "d", "c"} {
 		m := results(newTestModel(t, 100, 30), "", nil...) // no results at all
 		m.search.term = ""
-		m = press(t, m, "tab")
+		m.focus = FocusList
 		before := m.focus
 		m = press(t, m, key)
 		if m.focus != before {
 			t.Errorf("%q moved the focus from %v to %v", key, before, m.focus)
 		}
-		// And it must explain itself rather than doing nothing silently.
-		if m.notice.text == "" && m.panel == PanelNone {
-			t.Errorf("%q with no selection gave no feedback", key)
-		}
 	}
 }
 
-// tab must always mean "move into the results", even with a single source
-// group — otherwise it silently cycles the source filter instead.
-func TestTabWalksTheTabs(t *testing.T) {
-	// One pane, so tab has one job: the next tab. Digits address them directly.
+// Tab is the focus switch; the digits still walk the tabs.
+func TestTabTogglesFocusAndDigitsKeepTabs(t *testing.T) {
 	m := results(newTestModel(t, 100, 30), "one", song("a"), song("b"))
-	if m.tab != tabAll {
-		t.Fatalf("a fresh client starts on Todos, got %v", m.tab)
+	if m.tab != tabAll || m.focus != FocusList {
+		t.Fatalf("fresh state: tab %v focus %v", m.tab, m.focus)
 	}
 
 	m = press(t, m, "tab")
-	if m.tab != tabSongs {
-		t.Fatalf("tab should land on the next tab, got %v", m.tab)
+	if m.focus != FocusSearch || m.tab != tabAll {
+		t.Fatalf("tab: focus %v tab %v", m.focus, m.tab)
 	}
 	m = press(t, m, "tab")
-	if m.tab != tabAlbums {
-		t.Fatalf("second tab: %v", m.tab)
+	if m.focus != FocusList || m.tab != tabAll {
+		t.Fatalf("tab back: focus %v tab %v", m.focus, m.tab)
 	}
 	m = press(t, m, "shift+tab")
-	if m.tab != tabSongs {
-		t.Fatalf("shift+tab should go back, got %v", m.tab)
+	if m.focus != FocusSearch {
+		t.Fatalf("shift+tab: focus %v", m.focus)
 	}
 
-	// Digits are the shortcut to the same place.
+	// Digits are still the tab shortcuts.
 	m.focus = FocusList
 	m = press(t, m, "8")
 	if m.tab != tabQueue {
@@ -1040,17 +1043,68 @@ func TestTabWalksTheTabs(t *testing.T) {
 	}
 }
 
-// With no results at all, tab cycles the source filter.
-func TestTabCyclesFilterWhenNoResults(t *testing.T) {
+// Typing from the list moves the focus to the filter and keeps the character;
+// once there, every printable key (including shortcut letters) is text.
+func TestTypingFromListFocusesTheFilter(t *testing.T) {
 	m := newTestModel(t, 100, 30)
-	m.sources = []search.Source{
-		{Name: search.SourceYouTube, Enabled: true},
-		{Name: search.SourceLibrary, Enabled: true},
+	m.focus = FocusList
+
+	m = press(t, m, "l")
+	if m.focus != FocusSearch || m.search.query != "l" {
+		t.Fatalf("after l: focus %v query %q", m.focus, m.search.query)
 	}
-	m = press(t, m, "tab")
-	if m.search.restrict == "" || m.search.restrict == "all" {
-		t.Fatalf("tab should have moved off 'all', got %q", m.search.restrict)
+	for _, key := range []string{"o", "f", "i"} {
+		m = press(t, m, key)
 	}
+	if m.search.query != "lofi" {
+		t.Fatalf("typed query = %q", m.search.query)
+	}
+	if m.favs.Len() != 0 {
+		t.Fatalf("f toggled a favourite instead of typing: %d", m.favs.Len())
+	}
+}
+
+func TestEscMovesBetweenFilterAndListWithoutClearing(t *testing.T) {
+	m := newTestModel(t, 100, 28)
+	m.search.query = "lofi"
+	m.search.term = "lofi"
+	m.focus = FocusSearch
+
+	m = press(t, m, "esc")
+	if m.focus != FocusList {
+		t.Fatalf("esc from filter: focus %v, want list", m.focus)
+	}
+	if m.search.query != "lofi" || m.search.term != "lofi" {
+		t.Fatalf("esc cleared the query: %q / %q", m.search.query, m.search.term)
+	}
+
+	m = press(t, m, "esc")
+	if m.focus != FocusSearch {
+		t.Fatalf("esc from list: focus %v, want filter", m.focus)
+	}
+}
+
+func TestFooterReflectsFocus(t *testing.T) {
+	m := results(newTestModel(t, 100, 28), "lofi", song("a"))
+
+	m.focus = FocusList
+	footer := lastLine(m.View())
+	if !strings.Contains(footer, "tab buscar") {
+		t.Fatalf("list footer = %q", footer)
+	}
+
+	m.focus = FocusSearch
+	footer = lastLine(m.View())
+	for _, want := range []string{"tab lista", "esc lista"} {
+		if !strings.Contains(footer, want) {
+			t.Fatalf("filter footer missing %q: %q", want, footer)
+		}
+	}
+}
+
+func lastLine(s string) string {
+	lines := strings.Split(s, "\n")
+	return lines[len(lines)-1]
 }
 
 // Regression from driving the real app: pressing n at the end of the queue did

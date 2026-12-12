@@ -32,7 +32,7 @@ func (m Model) renderSearchBody(w, h int) string {
 	for _, g := range groups {
 		rows = append(rows, m.searchGroupHeader(g, w))
 		for _, s := range g.Items {
-			isSel := flat == cursor
+			isSel := m.focus == FocusList && flat == cursor
 			rows = append(rows, m.searchRow(s, isSel, w))
 			if isSel {
 				selected = len(rows) - 1

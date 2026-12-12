@@ -125,7 +125,7 @@ func NewKeyMap() KeyMap {
 	return KeyMap{
 		Enter:      binding{"enter", "play selected"},
 		Esc:        binding{"esc", "back"},
-		Tab:        binding{"tab", "next source / panel"},
+		Tab:        binding{"tab", "focus search / list"},
 		Space:      binding{" ", "play / pause"},
 		Left:       binding{"left", "seek -5s"},
 		Right:      binding{"right", "seek +5s"},
@@ -334,8 +334,8 @@ func (m Model) hintsFor() []hint {
 	case FocusSearch:
 		return []hint{
 			{"escribí", "buscar"},
-			{k.Tab.key, "pestaña"},
-			{k.Esc.key, "salir"},
+			{k.Tab.key, "lista"},
+			{k.Esc.key, "lista"},
 			{k.Player.key, "player"},
 			{k.HelpKey.key, "ayuda"},
 		}
@@ -343,6 +343,7 @@ func (m Model) hintsFor() []hint {
 	if m.tab == tabQueue {
 		return []hint{
 			{"j/k", "mover"},
+			{k.Tab.key, "buscar"},
 			{"J/K", "reordenar"},
 			{k.Enter.key, "reproducir"},
 			{k.Delete.key, "quitar"},
@@ -354,12 +355,14 @@ func (m Model) hintsFor() []hint {
 		return []hint{
 			{"j/k", "mover"},
 			{k.Enter.key, "abrir"},
+			{k.Tab.key, "buscar"},
 			{"v", "filas"},
 			{k.HelpKey.key, "ayuda"},
 		}
 	}
 	return []hint{
 		{"j/k", "mover"},
+		{k.Tab.key, "buscar"},
 		{">/<", "tema"},
 		{"\\", "mute"},
 		{k.PlayerAlt.key, "player"},
@@ -473,7 +476,7 @@ func (m Model) helpRows() []helpRow {
 		{"2 / 3 / 4", "Songs / Albums / Artists (Apple Music)"},
 		{"5 / 6 / 7", "Playlists / Liked / Nuevo (Apple Music)"},
 		{"8 / 9 / 0", "Cola / Favoritos / Historial"},
-		{k.Tab.key + " / shift+tab", "siguiente / anterior"},
+		{k.Tab.key + " / shift+tab", "buscador / lista"},
 		{"↑ ↓ j k", "mover en la lista"},
 		{k.Enter.key, "abrir un disco o playlist · reproducir un tema"},
 		{"v", "grilla de carátulas (catálogo)"},

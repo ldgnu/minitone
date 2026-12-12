@@ -65,7 +65,8 @@ func (m Model) renderCoverGrid(w, h int) string {
 		cards := make([][]string, 0, cols)
 		for c := 0; c < cols && base+c < len(rows); c++ {
 			idx := base + c
-			cards = append(cards, m.coverCard(rows[idx], cellW, gridArtRows, idx == cursor))
+			selected := m.focus == FocusList && idx == cursor
+			cards = append(cards, m.coverCard(rows[idx], cellW, gridArtRows, selected))
 		}
 		for row := 0; row < cardH; row++ {
 			var b strings.Builder

@@ -107,7 +107,7 @@ func (m Model) helpColumns() [3][]helpRow {
 			{"escribí", "buscar"},
 			{"/", "filtrar"},
 			{k.Esc.key, "salir"},
-			{k.Tab.key + "/shift+tab", "pestaña"},
+			{k.Tab.key + "/shift+tab", "foco"},
 			{"j/k " + helpLabel(k.Up) + helpLabel(k.Down), "mover"},
 			{"v", "grilla"},
 			{"g/G", "inicio/fin"},

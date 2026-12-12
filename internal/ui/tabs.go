@@ -237,12 +237,6 @@ func (m *Model) switchTab(to tab) tea.Cmd {
 	return nil
 }
 
-// stepTab is tab / shift+tab: the same list of tabs the digits address.
-func (m *Model) stepTab(delta int) tea.Cmd {
-	next := (int(m.tab) + delta + int(tabCount)) % int(tabCount)
-	return m.switchTab(tab(next))
-}
-
 // tabByDigit maps "1".."9","0" to a tab.
 func tabByDigit(key string) (tab, bool) {
 	for i, spec := range tabs {
@@ -427,7 +421,7 @@ func (m Model) renderRows(w, h int, songs []models.Song, cursor int) string {
 		s := songs[i]
 		mark := "  "
 		style := m.styles.Item
-		if i == cursor {
+		if i == cursor && m.focus == FocusList {
 			mark = m.styles.CursorMark.Render("▸ ")
 			style = m.styles.Selected
 		}
