@@ -12,12 +12,13 @@ import (
 	"github.com/ldgnu/minitone/internal/utils"
 )
 
-// Layout heights for the main screen.
+// Layout heights for the main screen, top to bottom: header, tabs, filter +
+// counter, body (whatever is left), player and footer. The player is three
+// rows — two on a compact terminal.
 const (
 	headerLines = 1
 	tabLines    = 1
-	sourceLines = 1
-	searchLines = 1
+	searchLines = 1 // filter + result counter
 	hintLines   = 1
 	playerLines = 3 // 2 in compact mode
 )
@@ -33,8 +34,10 @@ func (m Model) compact() bool {
 	return m.width < compactWidth || m.height < compactHeight
 }
 
-// View renders the whole screen: header, source selector, search box, results
-// (or a panel), the persistent player and contextual hints.
+// View renders the whole screen in five stacked zones: header, tabs, filter,
+// body (a list or a panel) and the persistent player, closed by the contextual
+// footer. The player and the footer are never negotiated away: they are how the
+// app tells you what it is doing and what you can do next.
 func (m Model) View() string {
 	w, h := m.width, m.height
 	if w <= 0 {
@@ -45,7 +48,7 @@ func (m Model) View() string {
 	}
 
 	// Rows are claimed in priority order. The player bar and the hint line are
-	// never negotiated away: they are how the app tells you what it is doing.
+	// never negotiated away.
 	playerH := playerLines
 	if m.compact() {
 		playerH = 2
@@ -62,30 +65,53 @@ func (m Model) View() string {
 	}
 
 	// header + tabs + filter are three fixed rows; the spectrum and the player
-	// take theirs; the list keeps the rest.
+	// take theirs; the body keeps whatever is left.
 	listH := h - headerLines - tabLines - searchLines - playerH - hintLines - spectrumH
 	if listH < 1 {
 		listH = 1
 	}
 
 	parts := []string{
-		m.styles.Header.Width(w).Render(m.renderHeader()),
-		m.renderTabBar(w),
-		m.renderFilter(w),
-		m.renderTabContent(w, listH),
+		padBlock(m.renderHeader(), headerLines),
+		padBlock(m.renderTabBar(w), tabLines),
+		padBlock(m.renderFilter(w), searchLines),
+		padBlock(m.renderTabContent(w, listH), listH),
 	}
 	if spectrumH > 0 {
-		parts = append(parts, m.renderSpectrum(w))
+		parts = append(parts, padBlock(m.renderSpectrum(w), spectrumH))
 	}
 	parts = append(parts,
-		m.renderPlayer(playerH),
-		m.renderHints(),
+		padBlock(m.renderPlayer(playerH), playerH),
+		padBlock(m.renderHints(), hintLines),
 	)
 
 	// Final safety net: whatever the individual renderers produced, no line may
 	// exceed the terminal width and no more lines than the terminal has may be
 	// emitted. A narrow window must never wrap and destroy the layout.
 	return clipBlock(lipgloss.JoinVertical(lipgloss.Left, parts...), w, h)
+}
+
+// padBlock trims a rendered zone to exactly h lines, padding with empty lines
+// so the fixed grid keeps its rows even when the zone has little to say.
+//
+// A block built with a trailing newline ends with one empty element too many:
+// it is dropped here instead of becoming a phantom row once JoinVertical adds
+// its own separator.
+func padBlock(s string, h int) string {
+	if h <= 0 {
+		return ""
+	}
+	lines := strings.Split(s, "\n")
+	if n := len(lines); n > 0 && lines[n-1] == "" {
+		lines = lines[:n-1]
+	}
+	if len(lines) > h {
+		lines = lines[:h]
+	}
+	for len(lines) < h {
+		lines = append(lines, "")
+	}
+	return strings.Join(lines, "\n")
 }
 
 // barsLive reports whether a spectrum has anything to say. It is drawn above the
@@ -117,22 +143,89 @@ func clipBlock(s string, w, h int) string {
 
 // ── header ──────────────────────────────────────────────────────────────────
 
+// renderHeader is the brand plus a breadcrumb of where you are. The theme name
+// used to live here; it is gone because ctrl+t already announces the change with
+// okNotice, and the right-hand side is more useful as context.
 func (m Model) renderHeader() string {
-	left := "♫ minitone"
+	brand := m.styles.Header.Render("♫ minitone")
 	if m.favs != nil && m.favs.Len() > 0 {
-		left += fmt.Sprintf(" ★%d", m.favs.Len())
+		brand += m.styles.Dimmed.Render(fmt.Sprintf(" ★%d", m.favs.Len()))
 	}
 
-	right := themes[m.themeIdx].Name
-	if !m.compact() {
-		right = "minitone " + right
+	segs := m.breadcrumb()
+	if len(segs) == 0 {
+		return fitTwo(brand, "", m.width)
 	}
-	// In a very narrow terminal the name is dropped rather than squeezing the
-	// title out of the line.
-	if lipgloss.Width(left)+lipgloss.Width(right)+2 > m.width {
-		right = ""
+
+	// Room left for the trail once the brand and its separator are placed.
+	room := m.width - lipgloss.Width(brand) - 3
+	if room < 8 {
+		return fitTwo(brand, "", m.width)
 	}
-	return fitTwo(left, right, m.width)
+
+	trail := m.renderTrail(segs)
+	if lipgloss.Width(trail) > room {
+		// Collapse to the current segment: an ancestor you cannot read is noise.
+		trail = m.styles.Dimmed.Render("‹ ") +
+			m.styles.Header.Render(truncate(segs[len(segs)-1], room-2))
+	}
+	return fitTwo(brand+m.styles.Dimmed.Render(" › ")+trail, "", m.width)
+}
+
+// breadcrumb is the trail, oldest first: where you are and, when there is one,
+// the thing inside it.
+func (m Model) breadcrumb() []string {
+	switch m.panel {
+	case PanelLibrary:
+		return []string{"Biblioteca", m.libraryCrumb()}
+	case PanelPlaylists:
+		return []string{"Playlists"}
+	case PanelDetails:
+		return []string{"Detalles"}
+	case PanelHelp:
+		return []string{"Ayuda"}
+	}
+	if m.tab != tabAll {
+		if m.tabIsApple() && m.apple.open != nil {
+			return []string{tabs[m.tab].label, m.apple.open.DisplayTitle()}
+		}
+		return []string{tabs[m.tab].label}
+	}
+	if m.search.term != "" {
+		return []string{tabs[m.tab].label, "“" + m.search.term + "”"}
+	}
+	return []string{tabs[m.tab].label}
+}
+
+// renderTrail joins the breadcrumb: ancestors dimmed, the current segment in
+// the header colour.
+func (m Model) renderTrail(segs []string) string {
+	parts := make([]string, len(segs))
+	for i, s := range segs {
+		if i == len(segs)-1 {
+			parts[i] = m.styles.Header.Render(s)
+			continue
+		}
+		parts[i] = m.styles.Dimmed.Render(s)
+	}
+	return strings.Join(parts, m.styles.Dimmed.Render(" › "))
+}
+
+// libraryCrumb names the current library level for the breadcrumb.
+func (m Model) libraryCrumb() string {
+	switch m.lib.level {
+	case libNames:
+		if m.lib.cursor >= 0 && m.lib.cursor < len(m.lib.names) {
+			return m.lib.names[m.lib.cursor]
+		}
+		return "—"
+	case libTracks:
+		return fmt.Sprintf("%d temas", len(m.lib.items))
+	}
+	if m.lib.cursor >= 0 && m.lib.cursor < len(m.lib.sections) {
+		return m.lib.sections[m.lib.cursor].Name
+	}
+	return "Local"
 }
 
 // ── spinner ─────────────────────────────────────────────────────────────────
@@ -366,7 +459,8 @@ func (m Model) renderVolumeBar(w int) string {
 // ── hints / notices ─────────────────────────────────────────────────────────
 
 // renderHints shows either the active notice (with its action) or the most
-// relevant shortcuts for the current view. Never the full key list.
+// relevant shortcuts for the current view. Never the full key list: the footer
+// follows the focus and drops hints as the terminal narrows.
 func (m Model) renderHints() string {
 	if m.notice.active() {
 		return m.renderNotice()
@@ -376,12 +470,27 @@ func (m Model) renderHints() string {
 		return m.styles.Dimmed.Width(m.width).Render(" " + strings.Join(
 			[]string{"/term  /youtube term  /radio term  /local term"}, "  "))
 	}
+	if max := maxHints(m.width); len(hints) > max {
+		hints = hints[:max]
+	}
 	parts := make([]string, 0, len(hints))
 	for _, h := range hints {
 		parts = append(parts, m.styles.HintKey.Render(h.key)+" "+m.styles.HintText.Render(h.label))
 	}
 	line := " " + strings.Join(parts, m.styles.Dimmed.Render(" · "))
 	return m.styles.Dimmed.Width(m.width).Render(truncateWidth(line, m.width))
+}
+
+// maxHints is how many hints fit at a given width: fewer cells, fewer hints.
+func maxHints(w int) int {
+	switch {
+	case w >= compactWidth:
+		return 6
+	case w >= 56:
+		return 4
+	default:
+		return 3
+	}
 }
 
 func (m Model) renderNotice() string {

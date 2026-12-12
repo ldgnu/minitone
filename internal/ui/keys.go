@@ -262,7 +262,9 @@ type hint struct {
 
 // hintsFor returns the most relevant hints for the current context.
 //
-// Deliberately short: the full list lives behind `?`.
+// Deliberately short and ordered by priority: the footer trims the tail when
+// the terminal is narrow (see maxHints), so the first hints are the ones that
+// stay. The full list lives behind `?`.
 func (m Model) hintsFor() []hint {
 	k := m.keys
 	if m.panel != PanelNone {
@@ -277,24 +279,31 @@ func (m Model) hintsFor() []hint {
 	// always on screen, never behind a menu. Both modes say what they are for.
 	switch m.focus {
 	case FocusSearch:
-		h := []hint{
+		return []hint{
 			{"escribí", "buscar"},
 			{k.Tab.key, "pestaña"},
-			{k.Esc.key, "salir del filtro"},
+			{k.Esc.key, "salir"},
 			{k.Player.key, "player"},
+			{k.Help.key, "ayuda"},
 		}
-		return append(h, hint{k.Help.key, "ayuda"}, hint{k.QuitKey.key, "salir"})
-	default:
-		h := []hint{
+	}
+	if m.tab == tabQueue {
+		return []hint{
 			{"j/k", "mover"},
-			{k.Enter.key, "abrir"},
-			{"/", "filtrar"},
-			{"1-0", "tabs"},
-			{"z/b", "tema"},
-			{k.Space.key, "pausa"},
-			{k.Player.key, "player"},
+			{"J/K", "reordenar"},
+			{k.Enter.key, "reproducir"},
+			{k.Delete.key, "quitar"},
+			{k.ClearQueue.key, "vaciar"},
+			{k.Esc.key, "volver"},
 		}
-		return append(h, hint{k.Help.key, "ayuda"})
+	}
+	return []hint{
+		{"j/k", "mover"},
+		{k.Enter.key, "abrir"},
+		{"/", "filtrar"},
+		{k.Enqueue.key, "cola"},
+		{k.Favorite.key, "favorito"},
+		{k.Help.key, "ayuda"},
 	}
 }
 
@@ -303,23 +312,24 @@ func (m Model) panelHints() []hint {
 	switch m.panel {
 	case PanelPlaylists:
 		return []hint{
-			{k.Enter.key, "open/play"},
-			{k.Enqueue.key, "enqueue"},
-			{"r", "refresh"},
-			{k.Delete.key, "remove"},
-			{k.Esc.key, "close"},
+			{k.Enter.key, "abrir"},
+			{k.Enqueue.key, "encolar"},
+			{"r", "refrescar"},
+			{k.Delete.key, "quitar"},
+			{k.Esc.key, "volver"},
 		}
 	case PanelLibrary:
 		return []hint{
-			{k.Enter.key, "open"},
-			{k.EnqueueAll.key, "enqueue all"},
-			{k.Rescan.key, "rescan"},
-			{k.Esc.key, "close"},
+			{k.Enter.key, "abrir"},
+			{k.Enqueue.key, "encolar"},
+			{k.Delete.key, "olvidar"},
+			{k.Rescan.key, "escanear"},
+			{k.Esc.key, "volver"},
 		}
 	case PanelDetails:
-		return []hint{{k.Esc.key, "close"}}
+		return []hint{{k.Esc.key, "cerrar"}}
 	default:
-		return []hint{{k.Help.key, "close"}}
+		return []hint{{k.Esc.key, "cerrar"}}
 	}
 }
 

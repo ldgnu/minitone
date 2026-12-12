@@ -22,15 +22,17 @@ var Scenarios = []string{
 // Screenshot renders a static frame of the UI for the given scenario.
 //
 // The "compact" and "narrow" scenarios force a small window, so they can be
-// checked for overflow independently of the caller's size.
+// checked for overflow independently of the caller's size. They only shrink
+// the requested box, never grow past it: a caller asking for 40x12 must not
+// receive 14 rows back.
 func Screenshot(scenario string, w, h int, theme string) string {
 	switch scenario {
 	case "compact":
-		if w >= 64 {
+		if w >= 64 && h >= 16 {
 			w, h = 64, 16
 		}
 	case "narrow":
-		if w >= 40 {
+		if w >= 40 && h >= 14 {
 			w, h = 40, 14
 		}
 	}
