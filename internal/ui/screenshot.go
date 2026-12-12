@@ -14,9 +14,9 @@ import (
 // Scenarios renders one static frame per UI state, so the README screenshots
 // (and any manual check) exercise the real View() without touching mpv.
 var Scenarios = []string{
-	"welcome", "search", "playing", "queue", "favorites",
+	"welcome", "welcome-playing", "search", "playing", "queue", "favorites",
 	"history", "library", "playlists", "details", "help", "video",
-	"searching", "error", "compact", "narrow", "bigplayer", "apple",
+	"searching", "error", "confirm", "compact", "narrow", "bigplayer", "apple",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -98,6 +98,20 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		m.lastSong = yt("Midnight City", "M83", 244, 320)
 		favs.Add(m.lastSong)
 
+	case "welcome-playing":
+		// Idle welcome with something already playing: no search, no expansion.
+		// The hero/now-playing body lands with fase 4; until then this is the
+		// welcome body with the live player bar underneath.
+		m.lastSong = yt("Midnight City", "M83", 244, 320)
+		p.SetPreview("Midnight City", "M83", "Hurry Up, We're Dreaming", "youtube", 102, 244, 72)
+		favs.Add(m.lastSong)
+		q.Add(m.lastSong)
+		q.Add(yt("Teardrop", "Massive Attack", 320, 320))
+		q.Add(yt("Strobe", "deadmau5", 600, 256))
+		q.Add(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
+		q.SetCursor(0)
+		m.focus = FocusSearch
+
 	case "search":
 		groups("lofi",
 			yt("lofi hip hop radio 📚 - beats to relax/study to", "Lofi Girl", 0, 0),
@@ -138,6 +152,21 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		q.SetCursor(2)
 		m.tab = tabQueue
 		m.focus = FocusList
+
+	case "confirm":
+		// A destructive action waiting for its second keypress. The confirm
+		// state itself lands with fase 6; today the intended footer copy is
+		// rendered through a warning notice over a populated queue.
+		p.SetPreview("Teardrop", "Massive Attack", "", "youtube", 88, 320, 70)
+		q.Add(yt("Teardrop", "Massive Attack", 320, 320))
+		q.Add(yt("Angel", "Massive Attack", 280, 320))
+		q.Add(yt("Strobe", "deadmau5", 600, 256))
+		q.Add(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
+		q.Add(radio("Jazz Radio Berlin", "jazz"))
+		q.SetCursor(0)
+		m.tab = tabQueue
+		m.focus = FocusList
+		m.notice = warnNotice("vaciar la cola (5 temas)", "X de nuevo para confirmar", "esc cancela")
 
 	case "favorites":
 		favs.Add(yt("Midnight City", "M83", 244, 320))
