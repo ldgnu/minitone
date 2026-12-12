@@ -158,3 +158,36 @@ func TestBigPlayerSpectrumLifecycle(t *testing.T) {
 		t.Fatal("collapsed player left frozen spectrum bars")
 	}
 }
+
+// The startup default only expands when the terminal fits, and can be turned
+// off in the config.
+func TestBigPlayerStartupDefault(t *testing.T) {
+	m := New(Deps{Player: newTestPlayer(), Theme: "terminal", BigPlayer: true})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	m = next.(Model)
+	if !m.bigPlayer || !m.expanded() {
+		t.Fatalf("100x28 should start expanded: bigPlayer=%v", m.bigPlayer)
+	}
+
+	small := New(Deps{Player: newTestPlayer(), Theme: "terminal", BigPlayer: true})
+	next, _ = small.Update(tea.WindowSizeMsg{Width: 64, Height: 16})
+	small = next.(Model)
+	if small.bigPlayer {
+		t.Fatal("64x16 must keep the three-row player")
+	}
+
+	off := New(Deps{Player: newTestPlayer(), Theme: "terminal", BigPlayer: false})
+	next, _ = off.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	off = next.(Model)
+	if off.bigPlayer {
+		t.Fatal("big_player=false must keep the three-row player")
+	}
+}
+
+func BenchmarkBigPlayerView(b *testing.B) {
+	m := screenshotModel("bigplayer", 100, 28, "terminal")
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = m.View()
+	}
+}

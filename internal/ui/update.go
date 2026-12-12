@@ -44,6 +44,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.clampCursors()
+		if !m.playerSized {
+			m.playerSized = true
+			// The startup default is decided once, against the real size. If it
+			// does not fit, the three-row bar stays and no notice is shown:
+			// nothing was requested.
+			if m.bigPlayer {
+				if m.canExpand() {
+					return m, m.openPlayer()
+				}
+				m.bigPlayer = false
+			}
+		}
 		return m, nil
 
 	case tea.KeyMsg:

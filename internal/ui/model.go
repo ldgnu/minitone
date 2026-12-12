@@ -219,6 +219,9 @@ type Model struct {
 	tab       tab
 	tabPos    int
 	bigPlayer bool
+	// playerSized records the first WindowSizeMsg: the startup default is
+	// decided once, against the real terminal.
+	playerSized bool
 
 	player  player.Controller
 	sm      SearchRunner
@@ -335,6 +338,8 @@ type Deps struct {
 	// It is reapplied on every plain Todo search; without it the first search
 	// would clear the manager's startup restriction.
 	DefaultSource string
+	// BigPlayer starts with the expanded player when the terminal fits.
+	BigPlayer bool
 	// MprisNextCh / MprisPrevCh receive a token when playerctl (or any MPRIS
 	// client) asks for Next/Previous. They mirror the n/p keys: the same queue
 	// advance runs inside the TUI update loop so the UI stays consistent.
@@ -446,6 +451,7 @@ func New(d Deps) Model {
 		appleTracks:      d.AppleTracks,
 		themeIdx:         ThemeIndex(d.Theme),
 		keys:             NewKeyMap(),
+		bigPlayer:        d.BigPlayer,
 		restoreSessionOn: d.Restore,
 		thumbs:           map[string]image.Image{},
 		focus:            FocusSearch,

@@ -205,6 +205,7 @@ func New() *App {
 		Restore:       cfg.RestoreSession,
 		Keys:          &keys,
 		DefaultSource: cfg.DefaultSource,
+		BigPlayer:     cfg.BigPlayer,
 
 		SpectrumStart: startSpectrum,
 		SpectrumStop:  stopSpectrum,

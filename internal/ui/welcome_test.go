@@ -26,7 +26,9 @@ func hasBraille(s string) bool {
 // and the resume block, without long stretches of nothing.
 func TestWelcomeFullLayout(t *testing.T) {
 	const w, h = 100, 28
-	out := Screenshot("welcome", w, h, "terminal")
+	m := screenshotModel("welcome", w, h, "terminal")
+	m.bigPlayer = false // the full-panel layout needs the 3-row player
+	out := m.View()
 	lines := strings.Split(out, "\n")
 	if len(lines) != h {
 		t.Fatalf("rendered %d lines, want %d", len(lines), h)
@@ -156,5 +158,26 @@ func TestWelcomeEmptyResumeIsChecklist(t *testing.T) {
 	}
 	if !strings.Contains(out, "escanea la biblioteca local") {
 		t.Fatalf("the checklist is missing its scan action:\n%s", out)
+	}
+}
+
+// With the expanded player the body drops to 13 rows; the welcome must degrade
+// to the compact layout instead of clipping the panels.
+func TestWelcomeDegradesWithBigPlayer(t *testing.T) {
+	m := screenshotModel("welcome", 100, 28, "terminal")
+	if !m.expanded() {
+		t.Fatal("the welcome fixture should start expanded")
+	}
+	out := m.View()
+	if strings.Contains(out, "╭") {
+		t.Fatalf("the 13-row body cannot fit the 9-row panels:\n%s", out)
+	}
+	for i, line := range strings.Split(out, "\n") {
+		if lipgloss.Width(line) > 100 {
+			t.Fatalf("line %d overflows: %q", i+1, line)
+		}
+	}
+	if !strings.Contains(out, "minitone") || !strings.Contains(out, "escribí") {
+		t.Fatalf("degraded welcome lost its identity/actions:\n%s", out)
 	}
 }

@@ -38,6 +38,10 @@ type Config struct {
 	// SearchDebounceMs is the keystroke debounce, in milliseconds.
 	SearchDebounceMs int `json:"search_debounce_ms"`
 
+	// BigPlayer starts the expanded 11-row player when the terminal fits
+	// (72x20). Ctrl+B still collapses/expands it.
+	BigPlayer bool `json:"big_player"`
+
 	// KeyBindings allows overriding a few actions: {"queue": "ctrl+q"}.
 	KeyBindings map[string]string `json:"keybindings,omitempty"`
 
@@ -79,6 +83,7 @@ func Load() *Config {
 		RestoreSession:   true,
 		DefaultSource:    "all",
 		SearchDebounceMs: 300,
+		BigPlayer:        true,
 		AppleMusic:       true,
 	}
 
@@ -108,6 +113,11 @@ func Load() *Config {
 	if v := os.Getenv("MINITONE_RESTORE_SESSION"); v != "" {
 		if b, err := strconv.ParseBool(v); err == nil {
 			cfg.RestoreSession = b
+		}
+	}
+	if v := os.Getenv("MINITONE_BIG_PLAYER"); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			cfg.BigPlayer = b
 		}
 	}
 	if v := os.Getenv("MINITONE_LIBRARY"); v != "" {

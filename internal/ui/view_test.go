@@ -45,7 +45,10 @@ func TestPlayerBarAlwaysPresent(t *testing.T) {
 }
 
 func TestPlayerBarShowsEverything(t *testing.T) {
-	out := Screenshot("playing", 100, 26, "terminal")
+	// The 3-row bar, independent of the startup default.
+	m := screenshotModel("playing", 100, 26, "terminal")
+	m.bigPlayer = false
+	out := m.View()
 	for _, want := range []string{"Midnight City", "M83", "1:42", "4:04", "%", "queue"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("player bar missing %q:\n%s", want, out)
@@ -77,7 +80,9 @@ func TestPlayerBarCompactKeepsEssentials(t *testing.T) {
 func TestPlayerBarKeepsFixedRows(t *testing.T) {
 	rows := func(t *testing.T, scenario string, w, h int) []string {
 		t.Helper()
-		lines := strings.Split(Screenshot(scenario, w, h, "terminal"), "\n")
+		m := screenshotModel(scenario, w, h, "terminal")
+		m.bigPlayer = false // this test is about the fixed 3/2-row bar
+		lines := strings.Split(m.View(), "\n")
 		if len(lines) != h {
 			t.Fatalf("%s %dx%d: rendered %d lines", scenario, w, h, len(lines))
 		}

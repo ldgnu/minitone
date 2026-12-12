@@ -25,12 +25,19 @@ var Scenarios = []string{
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
+func Screenshot(scenario string, w, h int, theme string) string {
+	return screenshotModel(scenario, w, h, theme).View()
+}
+
+// screenshotModel builds the same state Screenshot renders, so tests can tweak
+// one field (the big player, a theme) and render it without duplicating the
+// fixtures.
 //
 // The "compact" and "narrow" scenarios force a small window, so they can be
 // checked for overflow independently of the caller's size. They only shrink
 // the requested box, never grow past it: a caller asking for 40x12 must not
 // receive 14 rows back.
-func Screenshot(scenario string, w, h int, theme string) string {
+func screenshotModel(scenario string, w, h int, theme string) Model {
 	switch scenario {
 	case "compact":
 		if w >= 64 && h >= 16 {
@@ -108,6 +115,7 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		m.lastSong = yt("Midnight City", "M83", 244, 320)
 		favs.Add(m.lastSong)
 		m.thumbs[artworkURL(m.lastSong.Thumbnail)] = screenshotCover(80, 64)
+		m.bigPlayer = true
 
 	case "welcome-playing":
 		// Idle welcome with something already playing: the hero body and the
@@ -430,6 +438,9 @@ func Screenshot(scenario string, w, h int, theme string) string {
 
 	default: // welcome
 		m.search.query = ""
+		// The expanded player is the default in the real app; the screenshot
+		// shows the same startup state.
+		m.bigPlayer = true
 		// Real listening state for the "seguir escuchando" block; the panels
 		// and the source states are read from the model as they are.
 		hist.Push(yt("Midnight City", "M83", 244, 320))
@@ -439,7 +450,7 @@ func Screenshot(scenario string, w, h int, theme string) string {
 	}
 
 	m.clampCursors()
-	return m.View()
+	return m
 }
 
 // errOffline is the error used by the "source unavailable" screenshot.

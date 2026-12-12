@@ -224,6 +224,20 @@ func (m Model) playerRuleLine(w int) string {
 // the volume/mode strip, always exactly bigBodyRows lines so the body below
 // never shifts when a field is empty.
 func (m Model) playerInfoLines(w int, status playStatus) []string {
+	if status.Title == "" {
+		// The expanded player is the startup default, so it also has to explain
+		// an empty player instead of showing a cover placeholder and nothing.
+		return []string{
+			m.styles.Dimmed.Render(" ■ nothing playing"),
+			"",
+			"",
+			"",
+			"",
+			m.styles.Dimmed.Render(" escribí para buscar · " + m.keys.HelpKey.key + " ayuda"),
+			"",
+		}
+	}
+
 	lines := make([]string, 0, bigBodyRows)
 	add := func(s string) {
 		if len(lines) < bigBodyRows {
