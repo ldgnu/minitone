@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"time"
+
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -24,6 +26,22 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key == k.Quit.key {
 		m.saveSession()
 		return m, tea.Quit
+	}
+
+	// A pending destructive confirmation is resolved before any context: the
+	// same key executes it, esc cancels and is consumed, any other key cancels
+	// and then does its normal job.
+	if m.confirm.kind != confirmNone {
+		if m.confirm.active(time.Now()) && key == m.confirm.key {
+			kind := m.confirm.kind
+			m.confirm = confirmState{}
+			m.runConfirm(kind)
+			return m, nil
+		}
+		m.confirm = confirmState{}
+		if key == k.Esc.key {
+			return m, nil
+		}
 	}
 
 	if m.panel != PanelNone {
@@ -400,10 +418,14 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 			m.showDetails()
 			return m, nil
 		case actDelete:
-			m.removeFromTab()
+			if m.tab == tabQueue {
+				m.requestRemoveFromTab()
+			} else {
+				m.removeFromTab()
+			}
 			return m, nil
 		case actClearQueue:
-			m.clearQueue()
+			m.requestClearQueue()
 			return m, nil
 		case actMoveUp:
 			m.moveQueueItem(-1)

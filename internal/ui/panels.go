@@ -619,7 +619,7 @@ func (m Model) handlePanelKey(key string) (tea.Model, tea.Cmd) {
 	case k.Delete.key:
 		m.deletePanelItem()
 	case k.ClearQueue.key:
-		m.clearQueue()
+		m.requestClearQueue()
 	case k.MoveUp.key:
 		m.movePanelItem(-1)
 	case k.MoveDown.key:
@@ -647,7 +647,7 @@ func (m Model) handleLibraryPanelKey(key string) (tea.Model, tea.Cmd) {
 	case k.EnqueueAll.key:
 		m.enqueueLibraryItems()
 	case k.Delete.key:
-		m.forgetLibraryItem()
+		m.requestForgetLibrary()
 	case k.Rescan.key:
 		m.startScanCmd()
 	case k.QuitKey.key:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -147,6 +148,9 @@ func (m Model) onTick() (tea.Model, tea.Cmd) {
 
 	if m.notice.expired(time.Now()) {
 		m.notice = notice{}
+	}
+	if m.confirm.kind != confirmNone && !m.confirm.active(time.Now()) {
+		m.confirm = confirmState{}
 	}
 	if m.restoreSessionOn && m.player != nil {
 		if time.Since(m.lastSessionAt) > sessionSaveInterval {
@@ -983,6 +987,72 @@ func (m *Model) removePlayingFromQueue() {
 	}
 	m.queue.Remove(cur)
 	m.notice = okNotice("removed "+title+" from queue", "", "")
+}
+
+// requestClearQueue arms the inline confirmation for X. The queue is only
+// emptied by the second press; esc or any other key cancels.
+func (m *Model) requestClearQueue() {
+	if m.queue == nil || m.queue.Len() == 0 {
+		m.notice = infoNotice("queue is already empty", "", "")
+		return
+	}
+	n := m.queue.Len()
+	m.confirm = confirmState{
+		kind: confirmClearQueue,
+		key:  m.keys.ClearQueue.key,
+		text: fmt.Sprintf("vaciar la cola (%d tema%s)", n, plural(n)),
+		at:   time.Now(),
+	}
+}
+
+// requestRemoveFromTab arms d on the queue tab. On the other tabs d stays a
+// single press (favourites are reversible, and the plan only asks for the
+// destructive queue/library paths).
+func (m *Model) requestRemoveFromTab() {
+	if m.tab != tabQueue {
+		m.removeFromTab()
+		return
+	}
+	if m.queue == nil || m.queue.Len() == 0 || m.queue.Cursor() < 0 {
+		return
+	}
+	title := "el tema"
+	if it := m.queue.Current(); it != nil {
+		title = it.Song.DisplayTitle()
+	}
+	m.confirm = confirmState{
+		kind: confirmRemoveQueueItem,
+		key:  m.keys.Delete.key,
+		text: "quitar " + truncate(title, 28) + " de la cola",
+		at:   time.Now(),
+	}
+}
+
+// requestForgetLibrary arms d in the library: forgetting a file edits the
+// persistent index, so it asks once.
+func (m *Model) requestForgetLibrary() {
+	if m.lib.level != libTracks || m.lib.cursor < 0 || m.lib.cursor >= len(m.lib.items) {
+		return
+	}
+	song := m.lib.items[m.lib.cursor]
+	m.confirm = confirmState{
+		kind: confirmForgetLibrary,
+		key:  m.keys.Delete.key,
+		text: "olvidar " + truncate(filepath.Base(song.FilePath), 28),
+		at:   time.Now(),
+	}
+}
+
+// runConfirm executes the action the confirmation was armed for.
+func (m *Model) runConfirm(kind confirmKind) {
+	switch kind {
+	case confirmClearQueue:
+		m.clearQueue()
+	case confirmRemoveQueueItem:
+		m.removePlayingFromQueue()
+	case confirmForgetLibrary:
+		m.forgetLibraryItem()
+	}
 }
 
 // clearQueue empties the queue.

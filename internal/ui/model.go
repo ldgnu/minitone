@@ -168,6 +168,32 @@ type scanMsg struct{ status library.ScanStatus }
 
 type sessionSaveMsg struct{}
 
+// confirmTTL is how long a destructive action waits for its second keypress.
+const confirmTTL = 3 * time.Second
+
+type confirmKind int
+
+const (
+	confirmNone confirmKind = iota
+	confirmClearQueue
+	confirmRemoveQueueItem
+	confirmForgetLibrary
+)
+
+// confirmState is the inline (lazygit-style) confirmation: the first press
+// arms it, the same key inside the TTL executes, and any other key or esc
+// cancels. There is no modal.
+type confirmState struct {
+	kind confirmKind
+	key  string
+	text string
+	at   time.Time
+}
+
+func (c confirmState) active(now time.Time) bool {
+	return c.kind != confirmNone && !c.at.IsZero() && now.Sub(c.at) <= confirmTTL
+}
+
 // ── model ───────────────────────────────────────────────────────────────────
 
 type Model struct {
@@ -238,6 +264,7 @@ type Model struct {
 	styles   Styles
 
 	notice       notice
+	confirm      confirmState
 	spinnerFrame int
 
 	err        error

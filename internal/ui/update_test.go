@@ -320,13 +320,51 @@ func TestListFocusActions(t *testing.T) {
 		}
 	})
 
-	t.Run("X clears the queue", func(t *testing.T) {
-		// cliamp's c is pause, so clearing moved to a deliberate chord.
+	t.Run("X clears the queue after confirming", func(t *testing.T) {
+		// cliamp's c is pause, so clearing moved to a deliberate chord, and
+		// the chord itself asks for a second press.
 		m := results(newTestModel(t, 100, 30), "x", items...)
 		m.queue.Add(items[0])
 		m = press(t, m, "X")
+		if m.queue.Len() != 1 {
+			t.Fatalf("first X must not clear: len %d", m.queue.Len())
+		}
+		if m.confirm.kind != confirmClearQueue {
+			t.Fatalf("first X did not arm the confirmation: %+v", m.confirm)
+		}
+		m = press(t, m, "X")
 		if m.queue.Len() != 0 {
-			t.Fatalf("queue len %d", m.queue.Len())
+			t.Fatalf("second X must clear: len %d", m.queue.Len())
+		}
+		if m.confirm.kind != confirmNone {
+			t.Fatal("the confirmation survived the execution")
+		}
+	})
+
+	t.Run("esc cancels clearing", func(t *testing.T) {
+		m := results(newTestModel(t, 100, 30), "x", items...)
+		m.queue.Add(items[0])
+		m = press(t, m, "X")
+		m = press(t, m, "esc")
+		if m.confirm.kind != confirmNone {
+			t.Fatal("esc did not cancel the confirmation")
+		}
+		if m.queue.Len() != 1 {
+			t.Fatalf("esc cleared the queue: len %d", m.queue.Len())
+		}
+	})
+
+	t.Run("expired confirmation does not execute", func(t *testing.T) {
+		m := results(newTestModel(t, 100, 30), "x", items...)
+		m.queue.Add(items[0])
+		m = press(t, m, "X")
+		m.confirm.at = time.Now().Add(-confirmTTL - time.Second)
+		m = press(t, m, "X")
+		if m.queue.Len() != 1 {
+			t.Fatalf("an expired X cleared the queue: len %d", m.queue.Len())
+		}
+		if m.confirm.kind != confirmClearQueue {
+			t.Fatal("the new press should arm a fresh confirmation")
 		}
 	})
 
@@ -455,13 +493,21 @@ func TestQueuePanelKeys(t *testing.T) {
 	}
 
 	m = press(t, m, "d")
+	if m.queue.Len() != 3 {
+		t.Fatalf("first d must only arm: len %d", m.queue.Len())
+	}
+	m = press(t, m, "d")
 	if m.queue.Len() != 2 {
-		t.Fatalf("d should remove: len %d", m.queue.Len())
+		t.Fatalf("second d should remove: len %d", m.queue.Len())
 	}
 
 	m = press(t, m, "X")
+	if m.queue.Len() != 2 {
+		t.Fatalf("first X must only arm: len %d", m.queue.Len())
+	}
+	m = press(t, m, "X")
 	if m.queue.Len() != 0 {
-		t.Fatalf("X should clear: len %d", m.queue.Len())
+		t.Fatalf("second X should clear: len %d", m.queue.Len())
 	}
 }
 

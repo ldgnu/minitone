@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"time"
 
 	"github.com/ldgnu/minitone/internal/models"
 	"github.com/ldgnu/minitone/internal/player"
@@ -19,7 +20,7 @@ import (
 var Scenarios = []string{
 	"welcome", "welcome-playing", "search", "playing", "queue", "favorites",
 	"history", "library", "playlists", "details", "help", "video",
-	"searching", "error", "confirm", "compact", "narrow", "bigplayer",
+	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
 	"bigplayer-collapsed", "apple",
 }
 
@@ -154,6 +155,7 @@ func Screenshot(scenario string, w, h int, theme string) string {
 			local("Midnight City", "M83", "Hurry Up, We're Dreaming", 244),
 		}
 		m.focus = FocusList
+		m.tabPos = 1
 		m.search.cursor = 1
 
 	case "searching":
@@ -199,7 +201,21 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		q.SetCursor(0)
 		m.tab = tabQueue
 		m.focus = FocusList
-		m.notice = warnNotice("vaciar la cola (5 temas)", "X de nuevo para confirmar", "esc cancela")
+		m.confirm = confirmState{
+			kind: confirmClearQueue,
+			key:  m.keys.ClearQueue.key,
+			text: "vaciar la cola (5 temas)",
+			at:   time.Now(),
+		}
+
+	case "noresults":
+		m.search.query = "zzz"
+		m.search.term = "zzz"
+		m.search.bySource = map[string][]models.Song{}
+		m.search.pending = map[string]bool{}
+		m.search.failures = map[string]error{search.SourceRadio: errOffline}
+		m.focus = FocusList
+		m.notice = retryNotice("Radio unavailable", errOffline)
 
 	case "favorites":
 		favs.Add(yt("Midnight City", "M83", 244, 320))

@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/ldgnu/minitone/internal/models"
@@ -526,6 +527,9 @@ func (m Model) renderVolumeBar(w int) string {
 // relevant shortcuts for the current view. Never the full key list: the footer
 // follows the focus and drops hints as the terminal narrows.
 func (m Model) renderHints() string {
+	if m.confirm.active(time.Now()) {
+		return m.renderConfirm()
+	}
 	if m.notice.active() {
 		return m.renderNotice()
 	}
@@ -562,6 +566,14 @@ func (m Model) renderHints() string {
 		return m.styles.Dimmed.Width(m.width).Render("")
 	}
 	return m.styles.Dimmed.Width(m.width).Render(line)
+}
+
+// renderConfirm is the inline destructive confirmation. It replaces the hints
+// while armed, exactly like a notice, and spells out the key that executes it.
+func (m Model) renderConfirm() string {
+	line := fmt.Sprintf("! %s · %s de nuevo · esc cancela", m.confirm.text, m.confirm.key)
+	return m.styles.NoticeWarn.Width(m.width).Render(
+		truncateWidth(" "+truncate(line, m.width-1), m.width))
 }
 
 // maxHints is how many hints fit at a given width: fewer cells, fewer hints.
