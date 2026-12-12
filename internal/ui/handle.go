@@ -417,6 +417,16 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 		case actEnqueueAll:
 			m.enqueueAll()
 			return m, nil
+		case actQueueNext:
+			m.queueNextSelected()
+			return m, nil
+		case actQueueLast:
+			m.queueLastSelected()
+			return m, nil
+		case actGoAlbum:
+			return m, m.jumpToAlbum()
+		case actGoArtist:
+			return m, m.jumpToArtist()
 		case actFavorite:
 			m.toggleFavorite()
 			return m, nil

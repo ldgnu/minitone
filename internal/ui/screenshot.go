@@ -21,7 +21,7 @@ var Scenarios = []string{
 	"welcome", "welcome-playing", "search", "playing", "queue", "favorites",
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
-	"bigplayer-collapsed", "apple", "apple-playlists",
+	"bigplayer-collapsed", "apple", "apple-playlists", "jump-album", "jump-artist",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -257,6 +257,38 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		playls.Upsert(store.Playlist{ID: "taste-hardcore", Name: "❤ hardcore", Kind: store.PlaylistTaste, Query: "hardcore", AutoRefresh: true, Tracks: []models.Song{yt("Fuck the System", "Angerfist", 300, 320), yt("Uptempo Anthem", "Miss K8", 280, 320)}})
 		playls.Upsert(store.Playlist{ID: "weekly-new", Name: "✨ Novedades semanales", Kind: store.PlaylistWeekly, Query: "hardcore uptempo new music", AutoRefresh: true, Tracks: []models.Song{yt("New Kick Order", "Rebelion", 240, 320)}})
 		m.panel = PanelPlaylists
+
+	case "jump-album":
+		// The state after pressing D on a track with an album: tab 3 with the
+		// filter set to the album name.
+		m.lastSong = yt("Midnight City", "M83", 244, 320)
+		p.SetPreview("Midnight City", "M83", "Hurry Up, We're Dreaming", "youtube", 102, 244, 72)
+		m.sources = append(m.sources, search.Source{Name: search.SourceApple, Enabled: true})
+		m.search.restrict = "apple"
+		m.search.query = "Hurry Up, We're Dreaming"
+		m.search.term = m.search.query
+		m.tab = tabAlbums
+		m.apple.loading = false
+		m.apple.groups = AppleGroups{Albums: []models.Song{
+			{Source: models.SourceApple, Kind: "album", SourceID: "1440833098",
+				Title: "Hurry Up, We're Dreaming", Artist: "M83", TrackCount: 22},
+		}}
+		m.focus = FocusList
+
+	case "jump-artist":
+		// The same after pressing R: tab 4 with the filter set to the artist.
+		m.lastSong = yt("Midnight City", "M83", 244, 320)
+		p.SetPreview("Midnight City", "M83", "Hurry Up, We're Dreaming", "youtube", 102, 244, 72)
+		m.sources = append(m.sources, search.Source{Name: search.SourceApple, Enabled: true})
+		m.search.restrict = "apple"
+		m.search.query = "M83"
+		m.search.term = m.search.query
+		m.tab = tabArtists
+		m.apple.loading = false
+		m.apple.groups = AppleGroups{Artists: []models.Song{
+			{Source: models.SourceApple, Kind: "artist", SourceID: "46472219", Title: "M83"},
+		}}
+		m.focus = FocusList
 
 	case "apple-playlists":
 		// Tab 5 with the account's own playlists: no term means "what I own",

@@ -890,6 +890,30 @@ func (m *Model) enqueueSelected() {
 	m.notice = okNotice(fmt.Sprintf("queued %s (%d in queue)", song.DisplayTitle(), m.queue.Len()), "", "")
 }
 
+// queueNextSelected inserts the selection right after the playing track. The
+// queue of record is minitone's, so the gesture means the same for Apple and
+// every other source; MusicKit's internal queue is not mirrored.
+func (m *Model) queueNextSelected() {
+	song := m.selectedSong()
+	if song == nil {
+		m.notice = infoNotice("nada para encolar", "elegí un tema primero", "")
+		return
+	}
+	m.queue.AddNext(*song)
+	m.notice = okNotice("a continuación: "+song.DisplayTitle(), "", "")
+}
+
+// queueLastSelected appends the selection at the end of the queue.
+func (m *Model) queueLastSelected() {
+	song := m.selectedSong()
+	if song == nil {
+		m.notice = infoNotice("nada para encolar", "elegí un tema primero", "")
+		return
+	}
+	m.queue.Add(*song)
+	m.notice = okNotice("al final: "+song.DisplayTitle(), "", "")
+}
+
 // enqueueAll adds every result currently displayed.
 func (m *Model) enqueueAll() {
 	groups := m.search.groups()

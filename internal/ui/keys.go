@@ -19,6 +19,10 @@ const (
 	actPrev          action = "prev"
 	actEnqueue       action = "enqueue"
 	actEnqueueAll    action = "enqueue-all"
+	actQueueNext     action = "queue-next"
+	actQueueLast     action = "queue-last"
+	actGoAlbum       action = "go-album"
+	actGoArtist      action = "go-artist"
 	actFavorite      action = "favorite"
 	actDetails       action = "details"
 	actDelete        action = "delete"
@@ -91,6 +95,10 @@ type KeyMap struct {
 	// browse-mode single-key actions
 	Enqueue    binding
 	EnqueueAll binding
+	QueueNext  binding
+	QueueLast  binding
+	Album      binding
+	Artist     binding
 	Favorite   binding
 	Details    binding
 	Delete     binding
@@ -139,9 +147,15 @@ func NewKeyMap() KeyMap {
 
 		Enqueue:    binding{"a", "add to queue"},
 		EnqueueAll: binding{"A", "add all results"},
-		Favorite:   binding{"f", "favorite"},
-		Details:    binding{"i", "details"},
-		Delete:     binding{"d", "remove"},
+		// A is already enqueue-all, so the album/artist jumps take the next
+		// free uppercase keys: D for "disco" and R for "artista".
+		Album:     binding{"D", "go to album"},
+		Artist:    binding{"R", "go to artist"},
+		QueueNext: binding{"N", "play next"},
+		QueueLast: binding{"E", "queue last"},
+		Favorite:  binding{"f", "favorite"},
+		Details:   binding{"i", "details"},
+		Delete:    binding{"d", "remove"},
 		// cliamp's c is pause, and pause is what a hand reaches for; clearing
 		// the queue is destructive and gets a deliberate chord.
 		ClearQueue: binding{"X", "clear queue"},
@@ -186,6 +200,10 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Shuffle, "shuffle")
 	set(&k.Enqueue, "enqueue")
 	set(&k.EnqueueAll, "enqueue_all")
+	set(&k.QueueNext, "queue_next")
+	set(&k.QueueLast, "queue_last")
+	set(&k.Album, "go_album")
+	set(&k.Artist, "go_artist")
 	set(&k.Favorite, "favorite")
 	set(&k.Details, "details")
 	set(&k.Delete, "delete")
@@ -245,6 +263,10 @@ func (k KeyMap) browseActions() map[string]action {
 	return map[string]action{
 		k.Enqueue.key:    actEnqueue,
 		k.EnqueueAll.key: actEnqueueAll,
+		k.QueueNext.key:  actQueueNext,
+		k.QueueLast.key:  actQueueLast,
+		k.Album.key:      actGoAlbum,
+		k.Artist.key:     actGoArtist,
 		k.Favorite.key:   actFavorite,
 		k.Details.key:    actDetails,
 		k.Delete.key:     actDelete,
@@ -305,10 +327,10 @@ func (m Model) hintsFor() []hint {
 	}
 	return []hint{
 		{"j/k", "mover"},
-		{k.Enter.key, "abrir"},
-		{"/", "filtrar"},
-		{k.Enqueue.key, "cola"},
-		{k.Favorite.key, "favorito"},
+		{k.Album.key, "disco"},
+		{k.Artist.key, "artista"},
+		{k.QueueNext.key, "a continuación"},
+		{k.QueueLast.key, "al final"},
 		{k.HelpKey.key, "ayuda"},
 	}
 }
@@ -403,6 +425,8 @@ func (m Model) helpRows() []helpRow {
 		{k.Tab.key + " / shift+tab", "siguiente / anterior"},
 		{"↑ ↓ j k", "mover en la lista"},
 		{k.Enter.key, "abrir un disco o playlist · reproducir un tema"},
+		{k.Album.key, "ir al disco del tema"},
+		{k.Artist.key, "ir al artista del tema"},
 
 		{"── reproducir ──", ""},
 		{helpLabel(k.Space) + " / x / c", "play / pausa"},
@@ -416,6 +440,8 @@ func (m Model) helpRows() []helpRow {
 		{"── cola y listas ──", ""},
 		{k.Enqueue.key, "agregar a la cola"},
 		{k.EnqueueAll.key, "agregar todo lo de la lista"},
+		{k.QueueNext.key, "reproducir a continuación"},
+		{k.QueueLast.key, "agregar al final de la cola"},
 		{k.Delete.key, "sacar el tema de la lista actual"},
 		{k.ClearQueue.key, "vaciar la cola (a propósito)"},
 		{k.MoveUp.key + " / " + k.MoveDown.key, "mover en la cola"},

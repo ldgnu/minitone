@@ -473,6 +473,71 @@ func (m Model) emptyState(w int) string {
 	return m.styles.Dimmed.Render(truncate(" "+msg, w))
 }
 
+// jumpToAlbum opens the Albums shelf filtered by the selected row's album, or
+// the playing track's when the selected row has none. It changes the tab and
+// the filter without any new endpoint.
+func (m *Model) jumpToAlbum() tea.Cmd {
+	album := m.jumpField(func(s models.Song) string { return s.Album })
+	if album == "" {
+		m.notice = infoNotice("ese tema no tiene álbum", "probá con otro tema", "")
+		return nil
+	}
+	return m.openFilteredAppleTab(tabAlbums, album)
+}
+
+// jumpToArtist is the same jump for Artists. Artist rows keep the name in
+// Title, not Artist, so that case is normalised here.
+func (m *Model) jumpToArtist() tea.Cmd {
+	artist := m.jumpField(artistOfSong)
+	if artist == "" {
+		m.notice = infoNotice("ese tema no tiene artista", "probá con otro tema", "")
+		return nil
+	}
+	return m.openFilteredAppleTab(tabArtists, artist)
+}
+
+// openFilteredAppleTab switches to an Apple shelf with the filter set. It also
+// handles pressing the jump while already on that tab: switchTab refuses to
+// reload the current tab, but the filter and the list must still follow.
+func (m *Model) openFilteredAppleTab(target tab, term string) tea.Cmd {
+	m.search.source = ""
+	m.search.query = term
+	m.search.term = term
+	if m.tab != target {
+		return m.switchTab(target)
+	}
+
+	m.tabPos = 0
+	m.apple.open = nil
+	m.apple.tracks = nil
+	m.search.restrict = m.tabScope()
+	if m.appleOK == nil || !m.appleOK() {
+		m.notice = warnNotice("Apple Music is not connected", m.keys.Apple.key+" to sign in", "")
+		return nil
+	}
+	return m.refreshApple(term)
+}
+
+func artistOfSong(s models.Song) string {
+	if s.Kind == "artist" {
+		return s.Title
+	}
+	return s.Artist
+}
+
+// jumpField prefers the selected row and falls back to the playing track.
+func (m Model) jumpField(field func(models.Song) string) string {
+	if sel := m.selectedTabSong(); sel != nil {
+		if v := strings.TrimSpace(field(*sel)); v != "" {
+			return v
+		}
+	}
+	if cur := m.currentSong(); !cur.Missing() {
+		return strings.TrimSpace(field(cur))
+	}
+	return ""
+}
+
 // activateTab is enter: play the song, open the collection, or dive into an
 // artist with a search for their name.
 func (m *Model) activateTab() tea.Cmd {
