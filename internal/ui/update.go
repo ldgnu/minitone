@@ -82,6 +82,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case spectrumTickMsg:
 		m.drainSpectrum()
 		return m, m.spectrumTick()
+	case spectrumStartedMsg:
+		if msg.ch == nil {
+			return m, nil
+		}
+		if !m.bigPlayer {
+			// The bar was folded while the capture was still opening: hand the
+			// stream back instead of leaving a PulseAudio client running.
+			if m.stopSpectrum != nil {
+				m.stopSpectrum()
+			}
+			return m, nil
+		}
+		m.spec = msg.ch
+		m.specOwned = true
+		return m, m.spectrumTick()
 	case appleGroupsMsg:
 		return m.applyAppleGroups(msg)
 	case appleTracksMsg:

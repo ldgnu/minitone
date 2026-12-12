@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -33,15 +34,16 @@ type App struct {
 	// router is what the UI drives: mpv for local/YouTube/radio, MusicKit for
 	// Apple. player stays here because only the owner closes mpv.
 	router player.Controller
-	// specCancel stops the spectrum recorder; without it the PulseAudio stream
-	// outlives the TUI.
-	specCancel context.CancelFunc
-	apple      *appleSource
-	queue      *queue.Queue
-	sm         *search.Manager
-	model      ui.Model
-	mpris      *mpris.Service
-	closed     bool
+	// spectrumStop cancels the audio capture. The stream is opened lazily by the
+	// expanded player (SpectrumStart) and released when it collapses, so an
+	// idle TUI never holds a PulseAudio client.
+	spectrumStop func()
+	apple        *appleSource
+	queue        *queue.Queue
+	sm           *search.Manager
+	model        ui.Model
+	mpris        *mpris.Service
+	closed       bool
 }
 
 // New wires every collaborator together.
@@ -91,13 +93,33 @@ func New() *App {
 
 	// The spectrum listens to the sink monitor rather than being told what is
 	// playing, so it works for mpv and MusicKit alike. No audio server simply
-	// means no bars.
-	specCtx, specCancel := context.WithCancel(context.Background())
-	var spec <-chan [spectrum.BANDS]float32
-	if ch, err := spectrum.Start(specCtx); err == nil {
-		spec = ch
-	} else {
-		specCancel()
+	// means no bars. The capture is lazily opened by the expanded player and
+	// closed when it collapses: a TUI that is not drawing bars has no business
+	// recording the sound card.
+	var specMu sync.Mutex
+	var specCancel context.CancelFunc
+	startSpectrum := func() (<-chan [spectrum.BANDS]float32, error) {
+		specMu.Lock()
+		defer specMu.Unlock()
+		if specCancel != nil {
+			return nil, fmt.Errorf("spectrum already running")
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		ch, err := spectrum.Start(ctx)
+		if err != nil {
+			cancel()
+			return nil, err
+		}
+		specCancel = cancel
+		return ch, nil
+	}
+	stopSpectrum := func() {
+		specMu.Lock()
+		defer specMu.Unlock()
+		if specCancel != nil {
+			specCancel()
+			specCancel = nil
+		}
 	}
 	// MPRIS: expose minitone on D-Bus so launchers/playerctl can see and
 	// control it. Next/Previous are routed to the UI queue through channels
@@ -183,7 +205,8 @@ func New() *App {
 		Restore:   cfg.RestoreSession,
 		Keys:      &keys,
 
-		Spectrum: spec,
+		SpectrumStart: startSpectrum,
+		SpectrumStop:  stopSpectrum,
 
 		AppleConnected: func() bool { return ap != nil && ap.Connected() },
 		AppleConnect: func(status func(string)) error {
@@ -223,15 +246,15 @@ func New() *App {
 	go refreshStalePlaylists(playls, yt, time.Duration(cfg.WeeklyRefreshDays)*24*time.Hour)
 
 	return &App{
-		cfg:        cfg,
-		player:     p,
-		router:     router,
-		apple:      ap,
-		specCancel: specCancel,
-		queue:      q,
-		sm:         sm,
-		model:      m,
-		mpris:      mprisSvc,
+		cfg:          cfg,
+		player:       p,
+		router:       router,
+		apple:        ap,
+		spectrumStop: stopSpectrum,
+		queue:        q,
+		sm:           sm,
+		model:        m,
+		mpris:        mprisSvc,
 	}
 }
 
@@ -284,8 +307,8 @@ func (a *App) shutdown() {
 	if a.player != nil {
 		a.player.Close()
 	}
-	if a.specCancel != nil {
-		a.specCancel()
+	if a.spectrumStop != nil {
+		a.spectrumStop()
 	}
 	if a.apple != nil {
 		a.apple.Close()

@@ -215,10 +215,13 @@ type Model struct {
 	// results are discarded when they come back.
 	playToken playToken
 
-	appleOK      func() bool
-	appleConnect func(status func(string)) error
-	spec         <-chan [spectrum.BANDS]float32
-	bars         [spectrum.BANDS]float32
+	appleOK       func() bool
+	appleConnect  func(status func(string)) error
+	spec          <-chan [spectrum.BANDS]float32
+	specOwned     bool // the capture was opened by this model, so it must close it
+	startSpectrum func() (<-chan [spectrum.BANDS]float32, error)
+	stopSpectrum  func()
+	bars          [spectrum.BANDS]float32
 
 	appleGroups func(ctx context.Context, term string) (AppleGroups, error)
 	appleTracks func(ctx context.Context, kind, id string) ([]models.Song, error)
@@ -311,9 +314,16 @@ type Deps struct {
 	AppleConnected func() bool
 	AppleConnect   func(status func(string)) error
 
-	// Spectrum is the live audio feed for the big player. Nil when no audio
-	// server is listening, in which case the bars simply never appear.
+	// Spectrum is an already-open audio feed for the big player. Nil in normal
+	// operation: the TUI opens and closes the capture through SpectrumStart and
+	// SpectrumStop only while the expanded player is visible.
 	Spectrum <-chan [spectrum.BANDS]float32
+
+	// SpectrumStart opens the PulseAudio monitor and SpectrumStop releases it.
+	// Both are nil when the build has no audio capture or in tests; the bars
+	// then simply stay silent.
+	SpectrumStart func() (<-chan [spectrum.BANDS]float32, error)
+	SpectrumStop  func()
 
 	// AppleGroups fills the Apple shelves, and AppleTracks the track list of an
 	// album or playlist. Nil when Apple Music is disabled.
@@ -394,6 +404,9 @@ func New(d Deps) Model {
 		appleOK:          d.AppleConnected,
 		appleConnect:     d.AppleConnect,
 		spec:             d.Spectrum,
+		specOwned:        false,
+		startSpectrum:    d.SpectrumStart,
+		stopSpectrum:     d.SpectrumStop,
 		appleGroups:      d.AppleGroups,
 		appleTracks:      d.AppleTracks,
 		themeIdx:         ThemeIndex(d.Theme),

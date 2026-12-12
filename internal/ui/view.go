@@ -53,20 +53,15 @@ func (m Model) View() string {
 	if m.compact() {
 		playerH = 2
 	}
-	if m.bigPlayer {
-		playerH = minInt(h-8, 10)
-		if playerH < playerLines {
-			playerH = playerLines
-		}
-	}
-	spectrumH := 0
-	if m.barsLive() {
-		spectrumH = 1
+	if m.expanded() {
+		// The big player is 11 rows and already contains its own spectrum;
+		// nothing is drawn above it, so the body never shifts for a visualiser.
+		playerH = bigPlayerLines
 	}
 
-	// header + tabs + filter are three fixed rows; the spectrum and the player
-	// take theirs; the body keeps whatever is left.
-	listH := h - headerLines - tabLines - searchLines - playerH - hintLines - spectrumH
+	// header + tabs + filter are three fixed rows; the player takes its height
+	// (three, two or eleven); the body keeps whatever is left.
+	listH := h - headerLines - tabLines - searchLines - playerH - hintLines
 	if listH < 1 {
 		listH = 1
 	}
@@ -76,14 +71,9 @@ func (m Model) View() string {
 		padBlock(m.renderTabBar(w), tabLines),
 		padBlock(m.renderFilter(w), searchLines),
 		padBlock(m.renderTabContent(w, listH), listH),
-	}
-	if spectrumH > 0 {
-		parts = append(parts, padBlock(m.renderSpectrum(w), spectrumH))
-	}
-	parts = append(parts,
 		padBlock(m.renderPlayer(playerH), playerH),
 		padBlock(m.renderHints(), hintLines),
-	)
+	}
 
 	// Final safety net: whatever the individual renderers produced, no line may
 	// exceed the terminal width and no more lines than the terminal has may be
@@ -112,21 +102,6 @@ func padBlock(s string, h int) string {
 		lines = append(lines, "")
 	}
 	return strings.Join(lines, "\n")
-}
-
-// barsLive reports whether a spectrum has anything to say. It is drawn above the
-// player bar rather than inside the big player, so the music is always visible
-// instead of living behind a mode.
-func (m Model) barsLive() bool {
-	if m.spec == nil {
-		return false
-	}
-	for _, v := range m.bars {
-		if v > 0.02 {
-			return true
-		}
-	}
-	return false
 }
 
 // clipBlock trims a rendered block to w columns and h rows.
@@ -304,7 +279,7 @@ func (m Model) renderSearch() string {
 // With nothing playing P1 says so and P3 teaches the first move; P2 is still
 // the (empty) progress track, because a hole would read as a missing row.
 func (m Model) renderPlayer(height int) string {
-	if m.bigPlayer {
+	if m.expanded() {
 		return m.renderPlayerPanel(m.width, height)
 	}
 	w := m.width

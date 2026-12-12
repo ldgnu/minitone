@@ -2,6 +2,9 @@ package ui
 
 import (
 	"errors"
+	"image"
+	"image/color"
+	"math"
 
 	"github.com/ldgnu/minitone/internal/models"
 	"github.com/ldgnu/minitone/internal/player"
@@ -16,7 +19,8 @@ import (
 var Scenarios = []string{
 	"welcome", "welcome-playing", "search", "playing", "queue", "favorites",
 	"history", "library", "playlists", "details", "help", "video",
-	"searching", "error", "confirm", "compact", "narrow", "bigplayer", "apple",
+	"searching", "error", "confirm", "compact", "narrow", "bigplayer",
+	"bigplayer-collapsed", "apple",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -211,20 +215,29 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		m.lastSong = models.Song{
 			ID: "apple:617154362", Source: models.SourceApple, SourceID: "617154362",
 			Kind: "song", Title: "Instant Crush", Artist: "Daft Punk & Julian Casablancas",
-			Album: "Random Access Memories", Duration: 337,
+			Album: "Random Access Memories", Duration: 337, Bitrate: 256,
 			Thumbnail: "https://is1-ssl.mzstatic.com/image/thumb/x/{w}x{h}bb.jpg",
 		}
+		// A real cached cover, so the screenshot exercises the braille path
+		// instead of the placeholder.
+		m.thumbs[artworkURL(m.lastSong.Thumbnail)] = screenshotCover(88, 56)
 		for _, s := range []models.Song{
 			{Source: models.SourceApple, Title: "Get Lucky", Artist: "Daft Punk", Duration: 369},
 			{Source: models.SourceApple, Title: "One More Time", Artist: "Daft Punk", Duration: 320},
 			{Source: models.SourceApple, Title: "Around the World", Artist: "Daft Punk", Duration: 429},
 			{Source: models.SourceApple, Title: "Starboy", Artist: "The Weeknd", Duration: 230},
+			{Source: models.SourceApple, Title: "Digital Love", Artist: "Daft Punk", Duration: 301},
+			{Source: models.SourceApple, Title: "Harder, Better, Faster, Stronger", Artist: "Daft Punk", Duration: 224},
+			{Source: models.SourceApple, Title: "Giorgio by Moroder", Artist: "Daft Punk", Duration: 544},
 		} {
 			q.Add(s)
 		}
 		q.SetCursor(0)
-		m.bigPlayer = true
+		favs.Add(m.lastSong)
 		m.focus = FocusList
+		// openPlayer is the real gate: at 100x28 it expands, at 64x16 it refuses
+		// with the "needs 72×20" notice and the bar stays short.
+		_ = m.openPlayer()
 		// A still-life spectrum: five bars up, a dip, then the top end.
 		for i := range m.bars {
 			v := float32(0.15)
@@ -242,6 +255,31 @@ func Screenshot(scenario string, w, h int, theme string) string {
 			}
 			m.bars[i] = v
 		}
+
+	case "bigplayer-collapsed":
+		// The same state as bigplayer, folded back: the spectrum rows and the
+		// last frame must be gone, leaving the fixed three-row bar.
+		p.SetPreview("Instant Crush", "Daft Punk", "Random Access Memories", "apple", 137, 337, 60)
+		m.lastSong = models.Song{
+			ID: "apple:617154362", Source: models.SourceApple, SourceID: "617154362",
+			Kind: "song", Title: "Instant Crush", Artist: "Daft Punk",
+			Album: "Random Access Memories", Duration: 337, Bitrate: 256,
+			Thumbnail: "https://is1-ssl.mzstatic.com/image/thumb/x/{w}x{h}bb.jpg",
+		}
+		for _, s := range []models.Song{
+			{Source: models.SourceApple, Title: "Get Lucky", Artist: "Daft Punk", Duration: 369},
+			{Source: models.SourceApple, Title: "One More Time", Artist: "Daft Punk", Duration: 320},
+			{Source: models.SourceApple, Title: "Around the World", Artist: "Daft Punk", Duration: 429},
+		} {
+			q.Add(s)
+		}
+		q.SetCursor(0)
+		m.focus = FocusList
+		_ = m.openPlayer()
+		for i := range m.bars {
+			m.bars[i] = 0.9
+		}
+		m.closePlayer()
 
 	case "apple":
 		m.sources = append(m.sources, search.Source{Name: search.SourceApple, Enabled: true})
@@ -304,3 +342,24 @@ func Screenshot(scenario string, w, h int, theme string) string {
 
 // errOffline is the error used by the "source unavailable" screenshot.
 var errOffline = errors.New("all mirrors unreachable (dial tcp: timeout)")
+
+// screenshotCover paints a deterministic concentric pattern for the big-player
+// screenshot. It only exists to exercise the existing truecolor braille
+// renderer; the colours come from the fake cover, not from the theme.
+func screenshotCover(w, h int) image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	cx, cy := float64(w)/2, float64(h)/2
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			dx, dy := float64(x)-cx, float64(y)-cy
+			band := 0.5 + 0.5*math.Cos(math.Hypot(dx, dy)/3)
+			img.Set(x, y, color.RGBA{
+				R: uint8(30 + 200*band),
+				G: uint8(20 + 110*band),
+				B: uint8(90 + 140*(1-band)),
+				A: 0xFF,
+			})
+		}
+	}
+	return img
+}

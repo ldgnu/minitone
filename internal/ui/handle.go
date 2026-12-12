@@ -149,7 +149,7 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		// Growing in place, not opening a screen: the list stays where it was
 		// and the player is still the same player, just taller.
 		if m.bigPlayer {
-			m.bigPlayer = false
+			m.closePlayer()
 			return true, nil, false
 		}
 		return true, m.openPlayer(), false
