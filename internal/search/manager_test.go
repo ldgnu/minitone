@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -450,5 +451,49 @@ func TestRestrictToLocalAlias(t *testing.T) {
 		if e.Source == SourceRadio {
 			t.Fatal("local restriction still queried Radio")
 		}
+	}
+}
+
+func TestAppleIsFirstInSourceOrder(t *testing.T) {
+	order := SourceOrder()
+	if len(order) == 0 || order[0] != SourceApple {
+		t.Fatalf("source order = %v, want Apple Music first", order)
+	}
+	want := []string{SourceYouTube, SourceRadio, SourceNavidrome, SourceLibrary, SourceFavorites}
+	for i, name := range want {
+		if order[i+1] != name {
+			t.Fatalf("source order = %v, want %v after Apple", order, want)
+		}
+	}
+}
+
+// The /youtube prefix still restricts the fan-out even with Apple first.
+func TestRestrictToYouTubeWithAppleFirst(t *testing.T) {
+	m := NewManager()
+	m.SetDebounce(10)
+
+	var appleCalls, ytCalls int32
+	m.AddSearcher(NewSearcher(SourceApple, func(ctx context.Context, q string, limit int) ([]models.Song, error) {
+		atomic.AddInt32(&appleCalls, 1)
+		return []models.Song{{Title: "apple-" + q, Source: models.SourceApple}}, nil
+	}))
+	m.AddSearcher(NewSearcher(SourceYouTube, func(ctx context.Context, q string, limit int) ([]models.Song, error) {
+		atomic.AddInt32(&ytCalls, 1)
+		return []models.Song{{Title: "yt-" + q, Source: models.SourceYouTube}}, nil
+	}))
+
+	c := &collector{}
+	m.OnEvent(c.fn)
+	m.RestrictTo([]string{"youtube"})
+	m.SearchNow("lofi")
+	c.waitFor(t, 2*time.Second, "youtube only", func(evs []Event) bool {
+		return countSources(evs)[SourceYouTube] == 1
+	})
+	time.Sleep(50 * time.Millisecond)
+	if got := atomic.LoadInt32(&appleCalls); got != 0 {
+		t.Fatalf("Apple was queried %d times despite the youtube restriction", got)
+	}
+	if got := atomic.LoadInt32(&ytCalls); got != 1 {
+		t.Fatalf("youtube calls = %d, want 1", got)
 	}
 }

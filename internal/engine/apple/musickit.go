@@ -517,8 +517,25 @@ const libraryJS = `(async () => {
 const searchJS = `(async () => {
   const mk = MusicKit.getInstance();
   const sf = mk.storefrontId || 'us';
-  const r = await mk.api.music('/v1/catalog/' + sf + '/search',
-    { term: %s, types: 'songs,albums,playlists,artists', limit: 12 });
+  // The CDP call is not cancellable from Go. A 4s ceiling returns an empty
+  // result with a clear error, releasing the engine mutex for the next search
+  // and for the state poller instead of holding it for the full 12s manager
+  // timeout.
+  const timeout = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Apple search timed out after 4s')), 4000));
+  let r;
+  try {
+    r = await Promise.race([
+      mk.api.music('/v1/catalog/' + sf + '/search',
+        { term: %s, types: 'songs,albums,playlists,artists', limit: 12 }),
+      timeout,
+    ]);
+  } catch (e) {
+    return JSON.stringify({
+      recent: [], songs: [], albums: [], playlists: [], artists: [],
+      err: (e && e.message) || String(e),
+    });
+  }
   const res = (r.data && r.data.results) || {};
   // Some catalogue entries come back with no attributes at all (region
   // fallbacks, unpublished items). Reading through a default keeps one of them

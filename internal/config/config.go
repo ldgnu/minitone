@@ -34,7 +34,8 @@ type Config struct {
 	// volume, shuffle and repeat across runs.
 	RestoreSession bool `json:"restore_session"`
 
-	// DefaultSource limits searches to a single source ("all" for every one).
+	// DefaultSource limits searches to a single source. It defaults to "apple";
+	// "all" fans out to every source, and a /prefix in the filter always wins.
 	DefaultSource string `json:"default_source"`
 
 	// SearchDebounceMs is the keystroke debounce, in milliseconds.
@@ -89,7 +90,7 @@ func Load() *Config {
 		Theme:            "terminal",
 		Volume:           70,
 		RestoreSession:   true,
-		DefaultSource:    "all",
+		DefaultSource:    "apple",
 		SearchDebounceMs: 300,
 		BigPlayer:        true,
 		EQPreset:         "flat",
@@ -151,7 +152,7 @@ func (c *Config) normalize() {
 		c.Volume = 70
 	}
 	if c.DefaultSource == "" {
-		c.DefaultSource = "all"
+		c.DefaultSource = "apple"
 	}
 	c.DefaultSource = strings.ToLower(strings.TrimSpace(c.DefaultSource))
 	if c.SearchDebounceMs <= 0 {

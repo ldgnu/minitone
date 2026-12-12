@@ -109,6 +109,21 @@ func (c *libraryCache) get(load func() (appleeng.SearchResults, error)) (appleen
 	return res, err
 }
 
+// errSearchSuperseded is returned to a query that was replaced by a newer one
+// while the engine was busy. The search manager/UI drops that query anyway.
+var errSearchSuperseded = errors.New("apple search superseded")
+
+type searchOutcome struct {
+	res appleeng.SearchResults
+	err error
+}
+
+type searchCall struct {
+	ctx  context.Context
+	term string
+	done chan searchOutcome
+}
+
 // Snapshot is the cheap, cached view of the player. The UI reads it several
 // times per second while drawing, so it never touches the browser: State() is
 // expensive and blocking.
@@ -167,6 +182,14 @@ type Client struct {
 	lostMu sync.Mutex
 	lost   bool
 	onLost func()
+
+	// searchMu serialises catalogue searches. The engine call is not
+	// cancellable, so a newer query waits for the current one and only the
+	// latest is kept; otherwise typing a phrase would queue several 4s CDP
+	// round trips and freeze the UI and the state poller with them.
+	searchMu   sync.Mutex
+	searchBusy bool
+	searchNext *searchCall
 
 	stop     chan struct{}
 	stopOnce sync.Once
@@ -241,7 +264,7 @@ func (c *Client) SearchContext(ctx context.Context, term string, limit int) ([]m
 		limit = defaultLimit
 	}
 
-	res, err := c.eng.Search(term)
+	res, err := c.searchCatalogue(ctx, term)
 	// Apple refuses some queries (region limits, throttling) and still returns
 	// whatever it managed to match. Showing those beats an empty list, so the
 	// error only matters when there is nothing to show.
@@ -284,7 +307,7 @@ func (c *Client) GroupsContext(ctx context.Context, term string) (Groups, error)
 	var errs []error
 
 	if term != "" {
-		res, err := c.eng.Search(term)
+		res, err := c.searchCatalogue(ctx, term)
 		if err != nil {
 			// Apple still returns what it matched when it refuses a query, so
 			// the groups below are filled first and the error is only recorded.
@@ -346,6 +369,70 @@ func (c *Client) library() (appleeng.SearchResults, error) {
 		}
 		return res, nil
 	})
+}
+
+// searchCatalogue runs at most one engine search at a time and keeps only the
+// trailing query. The worker starts the engine call, and if a newer query
+// arrived meanwhile it discards the result and runs that one. The caller whose
+// query was replaced gets errSearchSuperseded; the newest gets the answer.
+func (c *Client) searchCatalogue(ctx context.Context, term string) (appleeng.SearchResults, error) {
+	call := &searchCall{ctx: ctx, term: term, done: make(chan searchOutcome, 1)}
+
+	c.searchMu.Lock()
+	if c.searchBusy {
+		if c.searchNext != nil {
+			c.searchNext.done <- searchOutcome{err: errSearchSuperseded}
+		}
+		c.searchNext = call
+		c.searchMu.Unlock()
+		return waitSearch(call)
+	}
+	c.searchBusy = true
+	c.searchMu.Unlock()
+
+	go c.searchWorker(call)
+	return waitSearch(call)
+}
+
+func waitSearch(call *searchCall) (appleeng.SearchResults, error) {
+	select {
+	case out := <-call.done:
+		return out.res, out.err
+	case <-call.ctx.Done():
+		return appleeng.SearchResults{}, call.ctx.Err()
+	}
+}
+
+func (c *Client) searchWorker(first *searchCall) {
+	current := first
+	for {
+		out := c.searchOnce(current)
+
+		c.searchMu.Lock()
+		next := c.searchNext
+		c.searchNext = nil
+		if next == nil {
+			c.searchBusy = false
+		}
+		c.searchMu.Unlock()
+
+		if next != nil {
+			// The result belongs to a query that is already obsolete.
+			current.done <- searchOutcome{err: errSearchSuperseded}
+			current = next
+			continue
+		}
+		current.done <- out
+		return
+	}
+}
+
+func (c *Client) searchOnce(call *searchCall) searchOutcome {
+	if err := call.ctx.Err(); err != nil {
+		return searchOutcome{err: err}
+	}
+	res, err := c.eng.Search(call.term)
+	return searchOutcome{res: res, err: err}
 }
 
 // likedSongs is the library's songs. The engine reports a permission problem

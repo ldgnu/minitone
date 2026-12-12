@@ -32,10 +32,13 @@ const (
 )
 
 var sourceOrder = []string{
+	// Apple first: when its session is connected it usually answers before the
+	// others; if it is unavailable, BuildGroups simply skips it and the rest
+	// keep their old relative order.
+	SourceApple,
 	SourceYouTube,
 	SourceRadio,
 	SourceNavidrome,
-	SourceApple,
 	SourceLibrary,
 	SourceFavorites,
 }

@@ -3,10 +3,13 @@ package apple
 import (
 	"context"
 	"errors"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	appleeng "github.com/ldgnu/minitone/internal/engine/apple"
+	"github.com/ldgnu/minitone/internal/models"
 )
 
 // newBare builds a Client with no engine: the poller is what these tests drive
@@ -248,5 +251,102 @@ func TestAppleSongQualityIsConstant(t *testing.T) {
 	s := toSong(appleeng.Track{ID: "x", Kind: "song", Title: "T"})
 	if s.Format != "aac" || s.Bitrate != 256 {
 		t.Fatalf("quality = %q/%d, want aac/256", s.Format, s.Bitrate)
+	}
+}
+
+// gateEngine blocks every Search until the test releases it, so overlap and
+// trailing-query behaviour can be observed.
+type gateEngine struct {
+	fakeEngine
+	mu      sync.Mutex
+	calls   []string
+	started chan string
+	release chan struct{}
+}
+
+func (g *gateEngine) Search(term string) (appleeng.SearchResults, error) {
+	g.mu.Lock()
+	g.calls = append(g.calls, term)
+	g.mu.Unlock()
+	g.started <- term
+	<-g.release
+	return appleeng.SearchResults{Songs: []appleeng.Track{{ID: term, Kind: "song", Title: term}}}, nil
+}
+
+func (g *gateEngine) callList() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return append([]string{}, g.calls...)
+}
+
+// Only one engine search runs at a time; the latest query replaces the queued
+// one and the old result is discarded.
+func TestSearchSingleFlightTrailing(t *testing.T) {
+	g := &gateEngine{started: make(chan string, 4), release: make(chan struct{})}
+	c := newBare()
+	c.eng = g
+
+	type outcome struct {
+		songs []models.Song
+		err   error
+	}
+	oldDone := make(chan outcome, 1)
+	go func() {
+		songs, err := c.SearchContext(context.Background(), "old", 5)
+		oldDone <- outcome{songs, err}
+	}()
+	if term := <-g.started; term != "old" {
+		t.Fatalf("first engine term = %q", term)
+	}
+
+	newDone := make(chan outcome, 1)
+	go func() {
+		songs, err := c.SearchContext(context.Background(), "new", 5)
+		newDone <- outcome{songs, err}
+	}()
+	// The newer query must queue, not call the engine concurrently.
+	select {
+	case term := <-g.started:
+		t.Fatalf("second search overlapped the engine with %q", term)
+	case <-time.After(80 * time.Millisecond):
+	}
+	if calls := g.callList(); len(calls) != 1 || calls[0] != "old" {
+		t.Fatalf("engine calls while busy = %v", calls)
+	}
+
+	g.release <- struct{}{} // finish the old query
+	if out := <-oldDone; !errors.Is(out.err, errSearchSuperseded) {
+		t.Fatalf("old query = %v, want superseded", out.err)
+	}
+	if term := <-g.started; term != "new" {
+		t.Fatalf("trailing engine term = %q", term)
+	}
+	g.release <- struct{}{}
+	out := <-newDone
+	if out.err != nil || len(out.songs) != 1 || out.songs[0].Title != "new" {
+		t.Fatalf("new query = %+v / %v", out.songs, out.err)
+	}
+	if calls := g.callList(); len(calls) != 2 || calls[0] != "old" || calls[1] != "new" {
+		t.Fatalf("engine calls = %v", calls)
+	}
+}
+
+// A timeout error from the engine is returned clearly and the next search is
+// free to run (the slot is not left busy).
+func TestSearchTimeoutDoesNotBlockNext(t *testing.T) {
+	f := &fakeEngine{searchErr: errors.New("Apple search timed out after 4s")}
+	c := newBare()
+	c.eng = f
+
+	_, err := c.SearchContext(context.Background(), "slow", 5)
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("timeout error = %v", err)
+	}
+
+	f.searchErr = nil
+	f.search = appleeng.SearchResults{Songs: []appleeng.Track{{ID: "ok", Kind: "song", Title: "ok"}}}
+	songs, err := c.SearchContext(context.Background(), "next", 5)
+	if err != nil || len(songs) != 1 || songs[0].Title != "ok" {
+		t.Fatalf("next search = %+v / %v", songs, err)
 	}
 }

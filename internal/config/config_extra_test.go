@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -17,7 +18,7 @@ func TestNormalizeDefaults(t *testing.T) {
 	if cfg.Volume != 70 {
 		t.Fatalf("volume %d", cfg.Volume)
 	}
-	if cfg.DefaultSource != "all" {
+	if cfg.DefaultSource != "apple" {
 		t.Fatalf("default_source %q", cfg.DefaultSource)
 	}
 	if cfg.Debounce() != 300 {
@@ -65,7 +66,7 @@ func TestLoadDefaultsWhenNoFile(t *testing.T) {
 	if cfg.Theme != "terminal" || cfg.Volume != 70 {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
-	if cfg.DefaultSource != "all" {
+	if cfg.DefaultSource != "apple" {
 		t.Fatalf("default_source %q", cfg.DefaultSource)
 	}
 	if cfg.SearchDebounceMs != 300 {
@@ -120,5 +121,20 @@ func TestSaveLoadNewFields(t *testing.T) {
 	}
 	if loaded.KeyBindings["queue"] != "ctrl+q" {
 		t.Fatalf("keybindings %v", loaded.KeyBindings)
+	}
+}
+
+func TestLoadExplicitAllDefaultSource(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	path := filepath.Join(dir, ".config", "minitone", "config.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"default_source":"all"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Load().DefaultSource; got != "all" {
+		t.Fatalf("explicit all = %q", got)
 	}
 }

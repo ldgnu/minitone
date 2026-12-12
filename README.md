@@ -112,7 +112,7 @@ an empty or missing file works.
   "taste_artists": ["Angerfist", "Miss K8"],
   "weekly_refresh_days": 7,
   "restore_session": true,
-  "default_source": "all",
+  "default_source": "apple",
   "search_debounce_ms": 300,
   "keybindings": { "queue": "ctrl+q" }
 }
@@ -129,7 +129,7 @@ an empty or missing file works.
 | `taste_genres` / `taste_artists` | `["hardcore","uptempo"]` fallback | Your Apple Music reference → seeds Playlists |
 | `weekly_refresh_days` | `7` | Auto-refresh interval for playlists |
 | `restore_session` | `true` | Remember queue, position, volume, shuffle, repeat |
-| `default_source` | `all` | Source to search on startup |
+| `default_source` | `apple` | Source to search on startup (`apple`, `youtube`, `radio`, `local`, `all`) |
 | `search_debounce_ms` | `300` | Keystroke debounce (100–800) |
 | `keybindings` | — | Override any action, e.g. `{"queue": "ctrl+q"}` |
 
