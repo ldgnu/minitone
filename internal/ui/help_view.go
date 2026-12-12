@@ -32,7 +32,8 @@ func (m Model) renderHelpModal(w, h int) []string {
 		case row == footerRow:
 			body = append(body, m.styles.HintKey.Render(m.keys.Esc.key)+
 				m.styles.Dimmed.Render(" cerrar · ")+
-				m.styles.HintKey.Render(m.keys.HelpAlt.key))
+				m.styles.HintKey.Render(m.keys.HelpAlt.key)+
+				m.styles.Dimmed.Render(" · . , < > \\ = texto en el filtro"))
 		case row < 16:
 			var b strings.Builder
 			for i := 0; i < 3; i++ {
@@ -89,9 +90,12 @@ func (m Model) helpColumns() [3][]helpRow {
 			{helpLabel(k.Space) + "/x/c", "play/pausa"},
 			{"z/b", "prev/next"},
 			{"n/p", "next/prev"},
+			{"> / .", "siguiente"},
+			{"< / ,", "anterior"},
 			{helpLabel(k.Left) + "/" + helpLabel(k.Right), "seek ±5s"},
+			{"shift+" + helpLabel(k.Left) + "/" + helpLabel(k.Right), "seek ±30s"},
 			{k.Plus.key + "/" + k.Minus.key, "volumen"},
-			{k.Mute.key, "mute"},
+			{k.Mute.key + " / \\", "mute"},
 			{"v", "stop"},
 		},
 		{
@@ -110,6 +114,7 @@ func (m Model) helpColumns() [3][]helpRow {
 			{k.QueueLast.key, "al final"},
 			{"1–0", "pestañas"},
 			{k.Player.key, "player"},
+			{k.PlayerAlt.key, "player"},
 		},
 		{
 			{"── fuentes y listas ──", ""},

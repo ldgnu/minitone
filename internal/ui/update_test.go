@@ -33,6 +33,12 @@ func key(s string) tea.KeyMsg {
 	if s == "shift+tab" {
 		return tea.KeyMsg{Type: tea.KeyShiftTab}
 	}
+	if s == "shift+left" {
+		return tea.KeyMsg{Type: tea.KeyShiftLeft}
+	}
+	if s == "shift+right" {
+		return tea.KeyMsg{Type: tea.KeyShiftRight}
+	}
 	if strings.HasPrefix(s, "ctrl+") && len(s) == 6 {
 		if t, ok := ctrlKeys[s[5:]]; ok {
 			return tea.KeyMsg{Type: t}
@@ -48,6 +54,7 @@ var ctrlKeys = map[string]tea.KeyType{
 	"j": tea.KeyCtrlJ, "k": tea.KeyCtrlK, "l": tea.KeyCtrlL, "n": tea.KeyCtrlN,
 	"p": tea.KeyCtrlP, "r": tea.KeyCtrlR, "s": tea.KeyCtrlS, "t": tea.KeyCtrlT,
 	"u": tea.KeyCtrlU, "v": tea.KeyCtrlV, "d": tea.KeyCtrlD, "b": tea.KeyCtrlB,
+	"x": tea.KeyCtrlX,
 }
 
 // press sends a key and returns the updated model.

@@ -34,6 +34,8 @@ const (
 	actMute          action = "mute"
 	actSeekFwd       action = "seek-forward"
 	actSeekBack      action = "seek-back"
+	actSeekFwd30     action = "seek-forward-30"
+	actSeekBack30    action = "seek-back-30"
 	actCycleTheme    action = "theme"
 	actCycleRepeat   action = "repeat"
 	actToggleShuffle action = "shuffle"
@@ -64,33 +66,36 @@ type binding struct {
 // reached both ways (e.g. ctrl+j / Tab).
 type KeyMap struct {
 	// global bindings work in every context
-	Enter     binding
-	Esc       binding
-	Tab       binding
-	Space     binding
-	Left      binding
-	Right     binding
-	Up        binding
-	Down      binding
-	Plus      binding
-	Minus     binding
-	Queue     binding
-	Favorites binding
-	History   binding
-	Library   binding
-	Playlists binding
-	Help      binding
-	HelpKey   binding
-	HelpAlt   binding
-	Quit      binding
-	QuitKey   binding
-	Theme     binding
-	Video     binding
-	Repeat    binding
-	Shuffle   binding
-	Rescan    binding
-	Apple     binding
-	Player    binding
+	Enter      binding
+	Esc        binding
+	Tab        binding
+	Space      binding
+	Left       binding
+	Right      binding
+	SeekBack30 binding
+	SeekFwd30  binding
+	Up         binding
+	Down       binding
+	Plus       binding
+	Minus      binding
+	Queue      binding
+	Favorites  binding
+	History    binding
+	Library    binding
+	Playlists  binding
+	Help       binding
+	HelpKey    binding
+	HelpAlt    binding
+	PlayerAlt  binding
+	Quit       binding
+	QuitKey    binding
+	Theme      binding
+	Video      binding
+	Repeat     binding
+	Shuffle    binding
+	Rescan     binding
+	Apple      binding
+	Player     binding
 
 	// browse-mode single-key actions
 	Enqueue    binding
@@ -114,36 +119,40 @@ type KeyMap struct {
 // NewKeyMap returns the default bindings.
 func NewKeyMap() KeyMap {
 	return KeyMap{
-		Enter:     binding{"enter", "play selected"},
-		Esc:       binding{"esc", "back"},
-		Tab:       binding{"tab", "next source / panel"},
-		Space:     binding{" ", "play / pause"},
-		Left:      binding{"left", "seek -5s"},
-		Right:     binding{"right", "seek +5s"},
-		Up:        binding{"up", "up"},
-		Down:      binding{"down", "down"},
-		Plus:      binding{"+", "volume +"},
-		Minus:     binding{"-", "volume -"},
-		Queue:     binding{"ctrl+j", "queue"},
-		Favorites: binding{"ctrl+f", "favorites"},
-		History:   binding{"ctrl+h", "history"},
-		Library:   binding{"ctrl+l", "library"},
-		Playlists: binding{"ctrl+p", "playlists"},
-		Help:      binding{"ctrl+/", "help"},
+		Enter:      binding{"enter", "play selected"},
+		Esc:        binding{"esc", "back"},
+		Tab:        binding{"tab", "next source / panel"},
+		Space:      binding{" ", "play / pause"},
+		Left:       binding{"left", "seek -5s"},
+		Right:      binding{"right", "seek +5s"},
+		SeekBack30: binding{"shift+left", "seek -30s"},
+		SeekFwd30:  binding{"shift+right", "seek +30s"},
+		Up:         binding{"up", "up"},
+		Down:       binding{"down", "down"},
+		Plus:       binding{"+", "volume +"},
+		Minus:      binding{"-", "volume -"},
+		Queue:      binding{"ctrl+j", "queue"},
+		Favorites:  binding{"ctrl+f", "favorites"},
+		History:    binding{"ctrl+h", "history"},
+		Library:    binding{"ctrl+l", "library"},
+		Playlists:  binding{"ctrl+p", "playlists"},
+		Help:       binding{"ctrl+/", "help"},
 		// "?" is the portable one: ctrl+/ is not reported by every terminal.
 		HelpKey: binding{"?", "help"},
 		// ctrl+k is the modern muscle-memory binding; all three open the same
 		// modal.
 		HelpAlt: binding{"ctrl+k", "help"},
-		Quit:    binding{"ctrl+c", "quit"},
-		QuitKey: binding{"q", "quit"},
-		Theme:   binding{"ctrl+t", "theme"},
-		Video:   binding{"ctrl+v", "video"},
-		Repeat:  binding{"ctrl+r", "repeat"},
-		Shuffle: binding{"ctrl+u", "shuffle"},
-		Rescan:  binding{"ctrl+s", "rescan library"},
-		Apple:   binding{"ctrl+a", "apple music"},
-		Player:  binding{"ctrl+b", "big player"},
+		// ctrl+x is the cliamp muscle-memory alias for the big player.
+		PlayerAlt: binding{"ctrl+x", "big player"},
+		Quit:      binding{"ctrl+c", "quit"},
+		QuitKey:   binding{"q", "quit"},
+		Theme:     binding{"ctrl+t", "theme"},
+		Video:     binding{"ctrl+v", "video"},
+		Repeat:    binding{"ctrl+r", "repeat"},
+		Shuffle:   binding{"ctrl+u", "shuffle"},
+		Rescan:    binding{"ctrl+s", "rescan library"},
+		Apple:     binding{"ctrl+a", "apple music"},
+		Player:    binding{"ctrl+b", "big player"},
 
 		Enqueue:    binding{"a", "add to queue"},
 		EnqueueAll: binding{"A", "add all results"},
@@ -184,6 +193,8 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Space, "play_pause")
 	set(&k.Left, "seek_back")
 	set(&k.Right, "seek_forward")
+	set(&k.SeekBack30, "seek_back_30")
+	set(&k.SeekFwd30, "seek_forward_30")
 	set(&k.Plus, "volume_up")
 	set(&k.Minus, "volume_down")
 	set(&k.Queue, "queue")
@@ -194,6 +205,7 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Help, "help")
 	set(&k.HelpKey, "help")
 	set(&k.HelpAlt, "help_alt")
+	set(&k.PlayerAlt, "player_alt")
 	set(&k.Theme, "theme")
 	set(&k.Video, "video")
 	set(&k.Repeat, "repeat")
@@ -217,6 +229,7 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Rescan, "rescan")
 	set(&k.Apple, "apple")
 	set(&k.Player, "player")
+	set(&k.PlayerAlt, "player_alt")
 }
 
 // resolve maps a key name to an action, using the configured bindings.
@@ -231,6 +244,8 @@ func (k KeyMap) resolve(key string) action {
 		{k.Space, actPause},
 		{k.Left, actSeekBack},
 		{k.Right, actSeekFwd},
+		{k.SeekBack30, actSeekBack30},
+		{k.SeekFwd30, actSeekFwd30},
 		{k.Plus, actVolumeUp},
 		{k.Minus, actVolumeDown},
 		{k.Queue, actQueue},
@@ -249,6 +264,7 @@ func (k KeyMap) resolve(key string) action {
 		{k.Rescan, actRescan},
 		{k.Apple, actApple},
 		{k.Player, actPlayer},
+		{k.PlayerAlt, actPlayer},
 	}
 	for _, p := range pairs {
 		if p.b.key == key {
@@ -335,10 +351,10 @@ func (m Model) hintsFor() []hint {
 	}
 	return []hint{
 		{"j/k", "mover"},
+		{">/<", "tema"},
+		{"\\", "mute"},
+		{k.PlayerAlt.key, "player"},
 		{k.Album.key, "disco"},
-		{k.Artist.key, "artista"},
-		{k.QueueNext.key, "a continuación"},
-		{k.QueueLast.key, "al final"},
 		{k.HelpKey.key, "ayuda"},
 	}
 }
@@ -441,9 +457,13 @@ func (m Model) helpRows() []helpRow {
 		{helpLabel(k.Space) + " / x / c", "play / pausa"},
 		{"z / b", "tema anterior / siguiente"},
 		{k.NextKey.key + " / " + k.PrevKey.key, "también next / prev"},
+		{"> / .", "siguiente tema"},
+		{"< / ,", "tema anterior"},
+		{"shift+" + helpLabel(k.Left) + "/" + helpLabel(k.Right), "seek -30s / +30s"},
 		{helpLabel(k.Left) + " / " + helpLabel(k.Right), "seek -5s / +5s"},
 		{k.Plus.key + " / " + k.Minus.key, "volumen"},
-		{k.Mute.key, "mute"},
+		{k.Mute.key + " / \\", "mute"},
+		{". , < > \\", "texto en el filtro; transporte en la lista"},
 		{"v", "stop"},
 
 		{"── cola y listas ──", ""},

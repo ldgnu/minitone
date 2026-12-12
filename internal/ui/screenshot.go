@@ -118,6 +118,7 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		favs.Add(m.lastSong)
 		m.thumbs[artworkURL(m.lastSong.Thumbnail)] = screenshotCover(80, 64)
 		m.bigPlayer = true
+		m.focus = FocusList
 
 	case "welcome-playing":
 		// Idle welcome with something already playing: the hero body and the

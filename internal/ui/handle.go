@@ -111,6 +111,16 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 			m.player.Seek(-5)
 		}
 		return true, nil, false
+	case actSeekBack30:
+		if m.player != nil {
+			m.player.Seek(-30)
+		}
+		return true, nil, false
+	case actSeekFwd30:
+		if m.player != nil {
+			m.player.Seek(30)
+		}
+		return true, nil, false
 	case actVolumeUp:
 		// "+" and "-" are characters too: they only control the volume when
 		// they cannot be part of a search term.
@@ -389,16 +399,20 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 	}
 
 	// climat's transport letters, plus cliamp's: z/b step, x plays/pauses and v
-	// stops. They exist because the hand is already on the list, and reaching
-	// for space or n/p to change a track is the kind of small tax that makes a
-	// player feel clumsy.
+	// stops. The punctuation aliases (> . < , \) live here, not in the global
+	// keymap, on purpose: with the caret in the filter they are text; list focus
+	// is what turns them into transport. Shift+arrows are global because they
+	// are not characters.
 	switch key {
-	case "z":
+	case "z", "<", ",":
 		return m, m.playPrev()
-	case "b":
+	case "b", ">", ".":
 		return m, m.playNext()
 	case "x", "c":
 		return m, m.togglePause()
+	case "\\":
+		m.toggleMute()
+		return m, nil
 	case "v":
 		// In the catalogue shelves v is the covers/rows toggle; everywhere else
 		// it keeps the original stop action.

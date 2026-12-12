@@ -172,7 +172,7 @@ func TestFooterHintsAreWhole(t *testing.T) {
 		"mover", "abrir", "filtrar", "buscar", "pestaña", "salir", "cola",
 		"favorito", "ayuda", "reproducir", "quitar", "vaciar", "volver",
 		"player", "encolar", "olvidar", "escanear", "pausa", "reordenar", "cerrar",
-		"disco", "artista", "a continuación", "al final",
+		"disco", "artista", "a continuación", "al final", "tema", "mute",
 	}
 	for _, sc := range []struct {
 		name string
