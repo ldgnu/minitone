@@ -103,7 +103,8 @@ func (m Model) applyAppleGroups(msg appleGroupsMsg) (tea.Model, tea.Cmd) {
 		m.notice = warnNotice("Apple Music", errText(msg.err), "")
 	}
 	m.clampTabPos()
-	return m, nil
+	m, cmd := m.maybeFetchThumb()
+	return m, cmd
 }
 
 func (m Model) applyAppleTracks(msg appleTracksMsg) (tea.Model, tea.Cmd) {
@@ -120,7 +121,8 @@ func (m Model) applyAppleTracks(msg appleTracksMsg) (tea.Model, tea.Cmd) {
 	m.apple.tracks = msg.tracks
 	m.tabPos = 0
 	m.notice = notice{}
-	return m, nil
+	m, cmd := m.maybeFetchThumb()
+	return m, cmd
 }
 
 // clampTabPos keeps the cursor inside the list after a tab shrinks or a filter

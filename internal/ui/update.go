@@ -316,7 +316,8 @@ func (m Model) onPlayOK(msg playOKMsg) (tea.Model, tea.Cmd) {
 
 	// Persist on every track change (not per frame).
 	m.saveSession()
-	return m, nil
+	m, cmd := m.fetchArtFor(msg.song)
+	return m, cmd
 }
 
 // resolveAndPlay returns a Cmd that resolves the song to a stream and starts

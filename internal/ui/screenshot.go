@@ -22,6 +22,7 @@ var Scenarios = []string{
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
 	"bigplayer-collapsed", "apple", "apple-playlists", "jump-album", "jump-artist",
+	"apple-art",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -265,6 +266,22 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		playls.Upsert(store.Playlist{ID: "taste-hardcore", Name: "❤ hardcore", Kind: store.PlaylistTaste, Query: "hardcore", AutoRefresh: true, Tracks: []models.Song{yt("Fuck the System", "Angerfist", 300, 320), yt("Uptempo Anthem", "Miss K8", 280, 320)}})
 		playls.Upsert(store.Playlist{ID: "weekly-new", Name: "✨ Novedades semanales", Kind: store.PlaylistWeekly, Query: "hardcore uptempo new music", AutoRefresh: true, Tracks: []models.Song{yt("New Kick Order", "Rebelion", 240, 320)}})
 		m.panel = PanelPlaylists
+
+	case "apple-art":
+		// A real Apple template URL expanded to 320 and rendered in braille by
+		// the big player. The image is seeded because screenshots cannot fetch
+		// the network (and the Apple session is the primary's).
+		tmpl := "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/1a/2b/3c/1a2b3c4d-5e6f-7890-abcd-ef1234567890/{w}x{h}bb.jpg"
+		m.lastSong = models.Song{
+			ID: "apple:1", Source: models.SourceApple, SourceID: "1440833098",
+			Kind: "song", Title: "Get Lucky", Artist: "Daft Punk",
+			Album: "Random Access Memories", Duration: 369, Bitrate: 256,
+			Thumbnail: tmpl,
+		}
+		p.SetPreview("Get Lucky", "Daft Punk", "Random Access Memories", "apple", 120, 369, 60)
+		m.thumbs[artworkURL(tmpl)] = screenshotCover(88, 56)
+		m.bigPlayer = true
+		m.focus = FocusList
 
 	case "jump-album":
 		// The state after pressing D on a track with an album: tab 3 with the

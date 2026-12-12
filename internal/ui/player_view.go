@@ -146,20 +146,26 @@ func (m *Model) closePlayer() {
 	}
 }
 
-// artworkURL turns Apple's template URL into a concrete cover.
-//
-// The catalogue sends "…/{w}x{h}bb.jpg" and expects the client to pick a size;
-// asking for 320 is deliberate, because the cover is drawn in braille cells and
+// thumbSize is the cover size requested from template URLs (Apple). The cover
+// is drawn in braille cells, so 320 is already more pixels than are used;
 // anything larger is downloaded to be thrown away.
-func artworkURL(tmpl string) string {
-	if tmpl == "" {
+const thumbSize = 320
+
+// thumbURL expands a template URL to a concrete size. The expanded URL is also
+// the cache key, so two sizes are two entries and never collide.
+func thumbURL(raw string, size int) string {
+	if raw == "" {
 		return ""
 	}
-	if !strings.Contains(tmpl, "{w}") && !strings.Contains(tmpl, "{h}") {
-		return tmpl
+	if !strings.Contains(raw, "{w}") && !strings.Contains(raw, "{h}") {
+		return raw
 	}
-	return strings.NewReplacer("{w}", "320", "{h}", "320").Replace(tmpl)
+	s := itoa(size)
+	return strings.NewReplacer("{w}", s, "{h}", s).Replace(raw)
 }
+
+// artworkURL is the standard size for the hero and the big player.
+func artworkURL(tmpl string) string { return thumbURL(tmpl, thumbSize) }
 
 // renderPlayerPanel draws the expanded player: a "now playing" rule, seven rows
 // of cover/info/queue, the transport line and the spectrum along the floor.

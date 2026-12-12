@@ -41,22 +41,35 @@ func fetchThumb(url string) tea.Cmd {
 	}
 }
 
-// maybeFetchThumb triggers an async thumbnail load for the selected YouTube
-// result when it is not already cached.
-func (m Model) maybeFetchThumb() (Model, tea.Cmd) {
+// fetchArtFor loads the cover of one song, if it has one and it is not cached.
+// The key is the expanded URL, so an Apple template and its concrete size are
+// the same entry everywhere (hero, big player, grid).
+func (m Model) fetchArtFor(song models.Song) (Model, tea.Cmd) {
+	url := artworkURL(song.Thumbnail)
+	if url == "" {
+		return m, nil
+	}
 	if m.thumbs == nil {
 		m.thumbs = map[string]image.Image{}
 	}
+	if _, ok := m.thumbs[url]; ok {
+		return m, nil
+	}
+	return m, fetchThumb(url)
+}
+
+// maybeFetchThumb triggers an async thumbnail load for the selected row when it
+// has a cover. It works for every source: YouTube URLs are used as they come,
+// Apple templates are expanded to thumbSize.
+func (m Model) maybeFetchThumb() (Model, tea.Cmd) {
 	s := m.selectedSong()
-	if s == nil || s.Source != models.SourceYouTube || s.Thumbnail == "" {
+	if s == nil || s.Thumbnail == "" {
 		m.thumbURL = ""
 		return m, nil
 	}
-	m.thumbURL = s.Thumbnail
-	if _, ok := m.thumbs[s.Thumbnail]; ok {
-		return m, nil
-	}
-	return m, fetchThumb(s.Thumbnail)
+	m, cmd := m.fetchArtFor(*s)
+	m.thumbURL = artworkURL(s.Thumbnail)
+	return m, cmd
 }
 
 func (m Model) renderThumbPanel(w, h int) string {
@@ -67,7 +80,7 @@ func (m Model) renderThumbPanel(w, h int) string {
 	url := m.thumbURL
 	if url == "" {
 		if s := m.selectedSong(); s != nil {
-			url = s.Thumbnail
+			url = artworkURL(s.Thumbnail)
 		}
 	}
 	if url == "" {
