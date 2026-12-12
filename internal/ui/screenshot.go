@@ -47,7 +47,10 @@ func Screenshot(scenario string, w, h int, theme string) string {
 	hist := store.NewHistory("", store.DefaultHistoryMax)
 	playls := store.NewPlaylists("")
 
-	m := New(Deps{Player: p, Queue: q, Favs: favs, History: hist, Playlists: playls, Theme: theme})
+	m := New(Deps{
+		Player: p, Queue: q, Favs: favs, History: hist, Playlists: playls,
+		Library: library.NewWithDirs(nil), Theme: theme,
+	})
 	m.width = w
 	m.height = h
 	m.sources = []search.Source{
@@ -103,18 +106,27 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		q.SetCursor(0)
 		m.lastSong = yt("Midnight City", "M83", 244, 320)
 		favs.Add(m.lastSong)
+		m.thumbs[artworkURL(m.lastSong.Thumbnail)] = screenshotCover(80, 64)
 
 	case "welcome-playing":
-		// Idle welcome with something already playing: no search, no expansion.
-		// The hero/now-playing body lands with fase 4; until then this is the
-		// welcome body with the live player bar underneath.
+		// Idle welcome with something already playing: the hero body and the
+		// next six tracks, still without a search and without expanding.
 		m.lastSong = yt("Midnight City", "M83", 244, 320)
 		p.SetPreview("Midnight City", "M83", "Hurry Up, We're Dreaming", "youtube", 102, 244, 72)
 		favs.Add(m.lastSong)
+		m.thumbs[artworkURL(m.lastSong.Thumbnail)] = screenshotCover(80, 64)
 		q.Add(m.lastSong)
-		q.Add(yt("Teardrop", "Massive Attack", 320, 320))
-		q.Add(yt("Strobe", "deadmau5", 600, 256))
-		q.Add(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
+		for _, s := range []models.Song{
+			yt("Teardrop", "Massive Attack", 320, 320),
+			yt("Strobe", "deadmau5", 600, 256),
+			local("Redbone", "Childish Gambino", "Awaken, My Love!", 327),
+			yt("Outro", "M83", 240, 320),
+			yt("Wait", "M83", 300, 320),
+			yt("Splendor", "M83", 280, 320),
+			yt("Intro", "M83", 320, 320),
+		} {
+			q.Add(s)
+		}
 		q.SetCursor(0)
 		m.focus = FocusSearch
 
@@ -334,6 +346,12 @@ func Screenshot(scenario string, w, h int, theme string) string {
 
 	default: // welcome
 		m.search.query = ""
+		// Real listening state for the "seguir escuchando" block; the panels
+		// and the source states are read from the model as they are.
+		hist.Push(yt("Midnight City", "M83", 244, 320))
+		hist.Push(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
+		hist.Push(radio("Jazz Radio Berlin", "jazz"))
+		hist.Push(yt("Strobe", "deadmau5", 600, 256))
 	}
 
 	m.clampCursors()

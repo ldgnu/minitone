@@ -91,8 +91,10 @@ func TestPlayerBarKeepsFixedRows(t *testing.T) {
 	if !strings.Contains(p1, "Midnight City") || !strings.Contains(p1, "1:42 / 4:04") {
 		t.Fatalf("P1 is not the title line:\n%q", p1)
 	}
-	if strings.Count(strings.Join(out, "\n"), "Midnight City") != 1 {
-		t.Fatalf("the title wrapped onto more than one line:\n%s", strings.Join(out, "\n"))
+	// The hero body may repeat the title; inside the player block it must be
+	// on one line only, between the state row and the progress bar.
+	if strings.Count(strings.Join([]string{p1, p2, p3}, "\n"), "Midnight City") != 1 {
+		t.Fatalf("the player title wrapped onto more than one line:\n%s", strings.Join(out, "\n"))
 	}
 	if !strings.Contains(p2, "█") {
 		t.Fatalf("P2 is not the progress bar: %q", p2)
@@ -121,8 +123,9 @@ func TestPlayerBarKeepsFixedRows(t *testing.T) {
 	if !strings.Contains(p2, "%") {
 		t.Fatalf("compact P2 lost the volume: %q", p2)
 	}
-	if strings.Contains(strings.Join(out, "\n"), "youtube") {
-		t.Fatalf("compact must drop the source:\n%s", strings.Join(out, "\n"))
+	// The hero body can name the source; the compact player block must not.
+	if strings.Contains(p1+"\n"+p2, "youtube") {
+		t.Fatalf("compact player must drop the source: %q / %q", p1, p2)
 	}
 }
 

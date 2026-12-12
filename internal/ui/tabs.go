@@ -250,6 +250,14 @@ func (m Model) renderTabContent(w, h int) string {
 	if m.panel != PanelNone {
 		return m.renderOverlay(w, h)
 	}
+	// The empty Todo tab is the landing screen, not a blank list: first-run
+	// guidance when nothing plays, the hero when something does.
+	if m.tab == tabAll && m.search.term == "" && len(m.tabRows()) == 0 {
+		if m.nowPlaying() {
+			return m.renderWelcomePlaying(w, h)
+		}
+		return m.renderWelcome(w, h)
+	}
 	header := ""
 	if m.apple.open != nil {
 		header = m.styles.PanelTitle.Render(truncate(
