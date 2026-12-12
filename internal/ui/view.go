@@ -83,8 +83,10 @@ func (m Model) View() string {
 
 	// Help is a modal over the content, not another body: at 78x22 it covers
 	// the filter and the list while the header, the player and the footer stay
-	// visible. Small terminals keep the in-body scrollable help instead.
-	if m.panel == PanelHelp && !m.compact() {
+	// visible. Small terminals and the expanded player keep the in-body
+	// scrollable help instead: a 22-row modal cannot coexist with an 11-row
+	// player on a 28-row screen.
+	if m.panel == PanelHelp && !m.compact() && !m.expanded() {
 		return m.overlayHelp(screen, w, h)
 	}
 	return screen
