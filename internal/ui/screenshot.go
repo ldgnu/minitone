@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/ldgnu/minitone/internal/eq"
 	"github.com/ldgnu/minitone/internal/models"
 	"github.com/ldgnu/minitone/internal/player"
 	"github.com/ldgnu/minitone/internal/queue"
@@ -23,7 +24,7 @@ var Scenarios = []string{
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
 	"bigplayer-collapsed", "apple", "apple-playlists", "jump-album", "jump-artist",
-	"apple-art", "covers", "fuentes",
+	"apple-art", "covers", "fuentes", "eq",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -269,6 +270,15 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		playls.Upsert(store.Playlist{ID: "taste-hardcore", Name: "❤ hardcore", Kind: store.PlaylistTaste, Query: "hardcore", AutoRefresh: true, Tracks: []models.Song{yt("Fuck the System", "Angerfist", 300, 320), yt("Uptempo Anthem", "Miss K8", 280, 320)}})
 		playls.Upsert(store.Playlist{ID: "weekly-new", Name: "✨ Novedades semanales", Kind: store.PlaylistWeekly, Query: "hardcore uptempo new music", AutoRefresh: true, Tracks: []models.Song{yt("New Kick Order", "Rebelion", 240, 320)}})
 		m.panel = PanelPlaylists
+
+	case "eq":
+		// The 10-band panel on the rock preset, cursor on the 64 Hz band.
+		m.eq = eq.Normalize("rock", nil, 0)
+		m.eqDraft = m.eq
+		m.eqCursor = 2
+		m.panel = PanelEQ
+		m.bigPlayer = false
+		m.focus = FocusList
 
 	case "fuentes":
 		// The one configuration door: one source ready (Navidrome), one not

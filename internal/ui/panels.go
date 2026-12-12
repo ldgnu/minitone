@@ -593,6 +593,8 @@ func (m Model) handlePanelKey(key string) (tea.Model, tea.Cmd) {
 		return m.handlePlaylistsPanelKey(key)
 	case PanelSources:
 		return m.handleSourcesPanelKey(key)
+	case PanelEQ:
+		return m.handleEQPanelKey(key)
 	}
 
 	// Shared list behaviour for queue / favorites / history.

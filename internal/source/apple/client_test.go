@@ -141,6 +141,7 @@ func (f *fakeEngine) Play(string, string) error  { return nil }
 func (f *fakeEngine) PlayPause() error           { return nil }
 func (f *fakeEngine) SeekTo(time.Duration) error { return nil }
 func (f *fakeEngine) SetVolume(int) error        { return nil }
+func (f *fakeEngine) SetEQ([10]int, int) error   { return nil }
 func (f *fakeEngine) Close()                     {}
 
 // With no term, the Playlists and Albums shelves are the account's own lists,

@@ -33,6 +33,7 @@ type AppleBackend interface {
 	TogglePause() error
 	SeekAbsolute(sec float64) error
 	SetVolume(v int) error
+	SetEQ(gains [10]int, preamp int) error
 	State() AppleState
 	OnEnded(fn func())
 	Close()
@@ -58,6 +59,11 @@ type Router struct {
 
 	onEnded func()
 	onError func(error)
+
+	// eq is the last curve, kept so a source switch reapplies it to the other
+	// backend.
+	eqGains  [10]int
+	eqPreamp int
 }
 
 // NewRouter wraps an mpv player and, optionally, an Apple backend. A nil apple
@@ -114,6 +120,28 @@ func (r *Router) claim(source models.SourceType) {
 	}
 	if r.apple != nil && r.apple.State().Playing {
 		_ = r.apple.TogglePause()
+	}
+	r.applyEQ()
+}
+
+// SetEQ stores the curve and applies it to both backends, so switching between
+// Apple and mpv never loses it.
+func (r *Router) SetEQ(gains [10]int, preamp int) {
+	r.mu.Lock()
+	r.eqGains, r.eqPreamp = gains, preamp
+	r.mu.Unlock()
+	r.applyEQ()
+}
+
+func (r *Router) applyEQ() {
+	r.mu.RLock()
+	gains, preamp := r.eqGains, r.eqPreamp
+	r.mu.RUnlock()
+	if r.apple != nil {
+		_ = r.apple.SetEQ(gains, preamp)
+	}
+	if r.mpv != nil {
+		r.mpv.SetEQ(gains, preamp)
 	}
 }
 

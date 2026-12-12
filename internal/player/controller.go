@@ -17,6 +17,8 @@ type Controller interface {
 	SetVolume(v int)
 	Volume() int
 	ToggleMute()
+	// SetEQ applies the 10-band curve (dB, -12..12). A flat curve clears it.
+	SetEQ(gains [10]int, preamp int)
 	Seek(sec float64)
 	SeekAbsolute(sec float64)
 	Status() Status

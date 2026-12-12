@@ -387,6 +387,8 @@ func (m Model) renderOverlay(w, h int) string {
 		return inner.renderHelpPanel(w, h)
 	case PanelSources:
 		return inner.renderSourcesPanel(w, h)
+	case PanelEQ:
+		return inner.renderEQPanel(w, h)
 	}
 	return m.renderRows(w, h, m.tabRows(), m.tabCursor())
 }

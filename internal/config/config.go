@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/ldgnu/minitone/internal/eq"
 )
 
 const (
@@ -41,6 +43,12 @@ type Config struct {
 	// BigPlayer starts the expanded 11-row player when the terminal fits
 	// (72x20). Ctrl+B still collapses/expands it.
 	BigPlayer bool `json:"big_player"`
+
+	// EQ is the 10-band equalizer. Bands are dB in -12..12; a named preset
+	// supplies the curve unless custom bands were saved.
+	EQPreset string    `json:"eq_preset"`
+	EQBands  []float64 `json:"eq_bands,omitempty"`
+	EQPreamp float64   `json:"eq_preamp"`
 
 	// KeyBindings allows overriding a few actions: {"queue": "ctrl+q"}.
 	KeyBindings map[string]string `json:"keybindings,omitempty"`
@@ -84,6 +92,7 @@ func Load() *Config {
 		DefaultSource:    "all",
 		SearchDebounceMs: 300,
 		BigPlayer:        true,
+		EQPreset:         "flat",
 		AppleMusic:       true,
 	}
 
@@ -154,6 +163,11 @@ func (c *Config) normalize() {
 	if c.SearchDebounceMs > 800 {
 		c.SearchDebounceMs = 800
 	}
+
+	eqs := eq.Normalize(c.EQPreset, c.EQBands, c.EQPreamp)
+	c.EQPreset = eqs.Preset
+	c.EQBands = eqs.Floats()
+	c.EQPreamp = float64(eqs.Preamp)
 
 	// Sensible default: ~/Music when the user configured nothing.
 	if len(c.LibraryPaths) == 0 {

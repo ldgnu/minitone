@@ -538,13 +538,20 @@ func eqPreampDB(gains [10]int) float64 {
 	return float64(-max)
 }
 
-// SetEQ attaches/updates the 10-band Web Audio EQ graph.
-func (e *Engine) SetEQ(gains [10]int) error {
+// SetEQ attaches/updates the 10-band Web Audio EQ graph. The user preamp is
+// added to the anti-clip preamp derived from the loudest boost.
+func (e *Engine) SetEQ(gains [10]int, preamp int) error {
 	b, err := json.Marshal(gains)
 	if err != nil {
 		return err
 	}
-	return e.do(fmt.Sprintf(eqJS, string(b), eqPreampDB(gains)))
+	if preamp < -12 {
+		preamp = -12
+	}
+	if preamp > 12 {
+		preamp = 12
+	}
+	return e.do(fmt.Sprintf(eqJS, string(b), eqPreampDB(gains)+float64(preamp)))
 }
 
 var kinds = map[string]bool{"song": true, "album": true, "playlist": true}

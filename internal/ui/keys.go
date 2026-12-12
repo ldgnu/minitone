@@ -51,6 +51,7 @@ const (
 	actApple         action = "apple"
 	actPlayer        action = "player"
 	actSources       action = "sources"
+	actEQ            action = "eq"
 	actQuit          action = "quit"
 )
 
@@ -98,6 +99,7 @@ type KeyMap struct {
 	Apple      binding
 	Player     binding
 	Sources    binding
+	EQ         binding
 
 	// browse-mode single-key actions
 	Enqueue    binding
@@ -156,6 +158,7 @@ func NewKeyMap() KeyMap {
 		Apple:     binding{"ctrl+a", "apple music"},
 		Player:    binding{"ctrl+b", "big player"},
 		Sources:   binding{"ctrl+g", "sources"},
+		EQ:        binding{"ctrl+e", "equalizer"},
 
 		Enqueue:    binding{"a", "add to queue"},
 		EnqueueAll: binding{"A", "add all results"},
@@ -233,6 +236,7 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Apple, "apple")
 	set(&k.Player, "player")
 	set(&k.Sources, "sources")
+	set(&k.EQ, "eq")
 }
 
 // resolve maps a key name to an action, using the configured bindings.
@@ -269,6 +273,7 @@ func (k KeyMap) resolve(key string) action {
 		{k.Player, actPlayer},
 		{k.PlayerAlt, actPlayer},
 		{k.Sources, actSources},
+		{k.EQ, actEQ},
 	}
 	for _, p := range pairs {
 		if p.b.key == key {
@@ -394,6 +399,14 @@ func (m Model) panelHints() []hint {
 			{k.Apple.key, "apple"},
 			{k.Esc.key, "cerrar"},
 		}
+	case PanelEQ:
+		return []hint{
+			{"←→", "banda"},
+			{"↑↓", "dB"},
+			{"p", "preset"},
+			{k.Enter.key, "guardar"},
+			{k.Esc.key, "cerrar"},
+		}
 	default:
 		return []hint{{k.Esc.key, "cerrar"}}
 	}
@@ -498,6 +511,7 @@ func (m Model) helpRows() []helpRow {
 		{k.Playlists.key, "playlists por gusto"},
 		{k.Rescan.key, "reescanear biblioteca"},
 		{k.Sources.key, "configurar fuentes"},
+		{k.EQ.key, "ecualizador de 10 bandas"},
 		{k.Favorite.key, "marcar/desmarcar favorito"},
 		{k.Details.key, "detalles del tema"},
 		{k.Theme.key, "cambiar tema"},

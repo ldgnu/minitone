@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/ldgnu/minitone/internal/config"
 	"github.com/ldgnu/minitone/internal/discover"
+	"github.com/ldgnu/minitone/internal/eq"
 	"github.com/ldgnu/minitone/internal/models"
 	"github.com/ldgnu/minitone/internal/mpris"
 	"github.com/ldgnu/minitone/internal/player"
@@ -262,6 +263,20 @@ func New() *App {
 			LibraryPaths:  append([]string{}, cfg.LibraryPaths...),
 		},
 		SaveSources: saveSources,
+		EQ:          eq.Normalize(cfg.EQPreset, cfg.EQBands, cfg.EQPreamp),
+		SaveEQ: func(s eq.Settings) error {
+			if err := config.PatchFile(map[string]any{
+				"eq_preset": s.Preset,
+				"eq_bands":  s.Floats(),
+				"eq_preamp": float64(s.Preamp),
+			}); err != nil {
+				return err
+			}
+			cfg.EQPreset = s.Preset
+			cfg.EQBands = s.Floats()
+			cfg.EQPreamp = float64(s.Preamp)
+			return nil
+		},
 
 		SpectrumStart: startSpectrum,
 		SpectrumStop:  stopSpectrum,

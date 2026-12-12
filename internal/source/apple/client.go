@@ -132,6 +132,7 @@ type appleEngine interface {
 	PlayPause() error
 	SeekTo(d time.Duration) error
 	SetVolume(v int) error
+	SetEQ(gains [10]int, preamp int) error
 	Close()
 }
 
@@ -450,6 +451,11 @@ func (c *Client) SeekAbsolute(sec float64) error {
 // config are not trusted to stay inside it.
 func (c *Client) SetVolume(v int) error {
 	return c.eng.SetVolume(min(max(v, 0), 100))
+}
+
+// SetEQ applies the 10-band curve to the MusicKit player.
+func (c *Client) SetEQ(gains [10]int, preamp int) error {
+	return c.eng.SetEQ(gains, preamp)
 }
 
 // OnEnded installs the callback fired when a track that was playing runs out.

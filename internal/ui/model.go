@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/ldgnu/minitone/internal/eq"
 	"github.com/ldgnu/minitone/internal/models"
 	"github.com/ldgnu/minitone/internal/player"
 	"github.com/ldgnu/minitone/internal/queue"
@@ -48,6 +49,7 @@ const (
 	PanelDetails
 	PanelHelp
 	PanelSources
+	PanelEQ
 )
 
 func (p Panel) String() string {
@@ -62,6 +64,8 @@ func (p Panel) String() string {
 		return "help"
 	case PanelSources:
 		return "sources"
+	case PanelEQ:
+		return "eq"
 	default:
 		return ""
 	}
@@ -252,6 +256,7 @@ type Model struct {
 	// playToken identifies the current "play this" request; stale resolve
 	// results are discarded when they come back.
 	playToken playToken
+	saveEQ    func(eq.Settings) error
 
 	appleOK       func() bool
 	appleWasOK    bool // previous appleOK sample, to notice a dead browser
@@ -281,6 +286,13 @@ type Model struct {
 	srcCfg      SourceSettings
 	saveSources func(SourceSettings) (string, error)
 	srcEdit     sourceEdit
+
+	// eq is the saved/applied equalizer; eqDraft is what ctrl+e edits until
+	// enter. eqCursor 0 is the preamp, 1..10 are the bands.
+	eq            eq.Settings
+	eqDraft       eq.Settings
+	eqCursor      int
+	panelBeforeEQ Panel
 
 	notice       notice
 	confirm      confirmState
@@ -369,6 +381,10 @@ type Deps struct {
 	// about what was applied immediately (empty when nothing needs saying).
 	Sources     SourceSettings
 	SaveSources func(SourceSettings) (string, error)
+	// EQ is the initial equalizer; SaveEQ persists it on enter. The UI applies
+	// it to the player on startup and on save.
+	EQ     eq.Settings
+	SaveEQ func(eq.Settings) error
 	// MprisNextCh / MprisPrevCh receive a token when playerctl (or any MPRIS
 	// client) asks for Next/Previous. They mirror the n/p keys: the same queue
 	// advance runs inside the TUI update loop so the UI stays consistent.
@@ -451,6 +467,11 @@ func New(d Deps) Model {
 		d.Queue = queue.New()
 	}
 
+	eqs := d.EQ
+	if eqs.Preset == "" {
+		eqs = eq.Normalize("flat", nil, 0)
+	}
+
 	m := Model{
 		player:           d.Player,
 		queue:            d.Queue,
@@ -483,11 +504,17 @@ func New(d Deps) Model {
 		bigPlayer:        d.BigPlayer,
 		srcCfg:           d.Sources,
 		saveSources:      d.SaveSources,
+		eq:               eqs,
+		eqDraft:          eqs,
+		saveEQ:           d.SaveEQ,
 		restoreSessionOn: d.Restore,
 		thumbs:           map[string]image.Image{},
 		focus:            FocusSearch,
 	}
 	m.styles = NewStyles(themes[m.themeIdx])
+	if d.Player != nil {
+		d.Player.SetEQ(eqs.Gains, eqs.Preamp)
+	}
 
 	if d.Library != nil {
 		m.lib.sections = d.Library.Groups()

@@ -54,6 +54,14 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if key == k.EQ.key && m.panel != PanelEQ {
+		m.panelBeforeEQ = m.panel
+		m.panel = PanelEQ
+		m.eqDraft = m.eq
+		m.eqCursor = 0
+		return m, nil
+	}
+
 	if m.panel != PanelNone {
 		return m.handlePanelKey(key)
 	}
@@ -190,6 +198,14 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		m.panel = PanelSources
 		m.panelCursor = 0
 		m.srcEdit = sourceEdit{}
+		return true, nil, false
+	case actEQ:
+		if m.panel != PanelEQ {
+			m.panelBeforeEQ = m.panel
+		}
+		m.panel = PanelEQ
+		m.eqDraft = m.eq
+		m.eqCursor = 0
 		return true, nil, false
 	case actPlayer:
 		// Growing in place, not opening a screen: the list stays where it was

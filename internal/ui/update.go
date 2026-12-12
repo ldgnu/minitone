@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/ldgnu/minitone/internal/eq"
 	"github.com/ldgnu/minitone/internal/models"
 	"github.com/ldgnu/minitone/internal/player"
 	"github.com/ldgnu/minitone/internal/queue"
@@ -1261,6 +1262,8 @@ func (m Model) panelLen() int {
 		return 0
 	case PanelSources:
 		return sourceRows + sourceFields
+	case PanelEQ:
+		return 1 + eq.BandCount
 	default:
 		return 0
 	}

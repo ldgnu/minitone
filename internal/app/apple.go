@@ -290,6 +290,16 @@ func (a *appleSource) SetVolume(v int) error {
 	return c.SetVolume(v)
 }
 
+// SetEQ is part of player.AppleBackend: the router reapplies the stored curve
+// when Apple becomes the active backend.
+func (a *appleSource) SetEQ(gains [10]int, preamp int) error {
+	c, err := a.ready()
+	if err != nil {
+		return err
+	}
+	return c.SetEQ(gains, preamp)
+}
+
 func (a *appleSource) State() player.AppleState {
 	c, err := a.ready()
 	if err != nil || c == nil {
