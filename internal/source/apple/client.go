@@ -118,6 +118,12 @@ type Client struct {
 	onEnded func()
 	ended   bool // the current track's end has already been announced
 
+	// lostMu guards the browser-death callback. The poller is the only writer
+	// of the "lost" state, but OnLost can be installed from any goroutine.
+	lostMu sync.Mutex
+	lost   bool
+	onLost func()
+
 	stop     chan struct{}
 	stopOnce sync.Once
 	poller   sync.WaitGroup
@@ -137,7 +143,8 @@ func New(profileDir string, status func(string)) (*Client, error) {
 	return c, nil
 }
 
-// Close stops the poller and kills the browser. Safe to call more than once:
+// Close stops the poller and closes the browser (gracefully, with a kill as
+// the fallback). Safe to call more than once:
 // shutdown often runs from both a deferred call and a signal handler.
 func (c *Client) Close() {
 	c.stopOnce.Do(func() {
@@ -407,10 +414,12 @@ func (c *Client) poll() {
 		}
 		st, err := c.eng.State()
 		if err != nil {
-			// Dropped on purpose: the engine keeps its CDP session across
-			// reloads and login windows, so a failed sample means "nothing new
-			// this tick", not "the source died". Keeping the old snapshot is
-			// better than blanking the UI.
+			// A failed sample is normally a reload or a slow CDP round trip,
+			// not death. Only a lost browser (process gone / websocket closed)
+			// ends the poller and marks the source disconnected.
+			if c.handlePollError(err, c.eng.Lost()) {
+				return
+			}
 			continue
 		}
 		c.store(st)
@@ -456,6 +465,54 @@ func (c *Client) store(st appleeng.State) {
 	c.snap = snap
 	c.mu.Unlock()
 	c.firstOnce.Do(func() { close(c.first) })
+}
+
+// OnLost installs the callback fired when the browser connection disappears.
+// It is called at most once, from the poller goroutine.
+func (c *Client) OnLost(fn func()) {
+	c.lostMu.Lock()
+	c.onLost = fn
+	lost := c.lost
+	c.lostMu.Unlock()
+	// A loss between New returning and this registration must not be lost: the
+	// owner still has to learn that the browser is gone.
+	if lost && fn != nil {
+		fn()
+	}
+}
+
+// handlePollError decides whether a failed State() means the browser died.
+// It returns true when the poller should stop. Kept separate from the loop so
+// the decision can be tested without a browser.
+func (c *Client) handlePollError(err error, lost bool) bool {
+	if err == nil || !lost {
+		return false
+	}
+	c.markLost()
+	return true
+}
+
+// markLost publishes a disconnected snapshot and notifies the owner. The UI
+// reads the snapshot between polls; clearing it stops the player bar from
+// showing stale Apple state after the process is gone.
+func (c *Client) markLost() {
+	c.lostMu.Lock()
+	if c.lost {
+		c.lostMu.Unlock()
+		return
+	}
+	c.lost = true
+	fn := c.onLost
+	c.lostMu.Unlock()
+
+	c.mu.Lock()
+	c.snap = Snapshot{}
+	c.mu.Unlock()
+	c.firstOnce.Do(func() { close(c.first) })
+
+	if fn != nil {
+		fn()
+	}
 }
 
 // armEnded clears the latch, allowing the current track to report its end once.

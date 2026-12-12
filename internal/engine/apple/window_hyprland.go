@@ -134,8 +134,17 @@ func browserPID(ctx context.Context) int {
 }
 
 func newWindowController(pid int) windowController {
-	if pid > 0 && os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "" && hyprctlAvailable() {
+	if pid <= 0 {
+		return defaultWindowController()
+	}
+	// Hyprland first: its session marker is unambiguous. Sway is identified by
+	// its IPC socket and the tool; requiring both keeps a stray swaymsg
+	// install on X11 from taking over.
+	if os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "" && hyprctlAvailable() {
 		return hyprlandWindowController{pid: pid}
+	}
+	if os.Getenv("SWAYSOCK") != "" && swaymsgAvailable() {
+		return swayWindowController{}
 	}
 	return defaultWindowController()
 }

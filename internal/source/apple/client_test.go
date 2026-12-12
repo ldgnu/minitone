@@ -2,6 +2,7 @@ package apple
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -74,5 +75,34 @@ func TestWaitFirstClose(t *testing.T) {
 	close(c.stop)
 	if c.WaitFirst(context.Background()) {
 		t.Fatal("WaitFirst reported a snapshot after the client closed")
+	}
+}
+
+// A transient State() failure is not death; a lost connection is, and it must
+// clear the snapshot and notify the owner exactly once.
+func TestPollErrorDetectsLostBrowser(t *testing.T) {
+	c := newBare()
+	calls := 0
+	c.OnLost(func() { calls++ })
+
+	if c.handlePollError(errors.New("slow CDP round trip"), false) {
+		t.Fatal("a transient error stopped the poller")
+	}
+	if calls != 0 {
+		t.Fatal("a transient error notified the owner")
+	}
+	if !c.handlePollError(errors.New("websocket closed"), true) {
+		t.Fatal("a lost browser did not stop the poller")
+	}
+	if calls != 1 {
+		t.Fatalf("OnLost calls = %d, want 1", calls)
+	}
+	if s := c.Snapshot(); s.Authed || s.Playing || s.Title != "" {
+		t.Fatalf("snapshot still looks alive: %+v", s)
+	}
+	select {
+	case <-c.first:
+	default:
+		t.Fatal("markLost did not release WaitFirst")
 	}
 }

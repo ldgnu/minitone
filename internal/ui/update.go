@@ -152,6 +152,16 @@ func (m Model) onTick() (tea.Model, tea.Cmd) {
 	if m.confirm.kind != confirmNone && !m.confirm.active(time.Now()) {
 		m.confirm = confirmState{}
 	}
+	// The Apple browser is the player, not a remote catalogue: if its process
+	// disappears while connected, say so instead of going silent. The source
+	// flips appleOK to false as soon as the CDP connection is lost.
+	if m.appleOK != nil {
+		ok := m.appleOK()
+		if m.appleWasOK && !ok {
+			m.notice = warnNotice("el player de Apple se cerró · ctrl+a reconectar", "", "")
+		}
+		m.appleWasOK = ok
+	}
 	if m.restoreSessionOn && m.player != nil {
 		if time.Since(m.lastSessionAt) > sessionSaveInterval {
 			m.lastSessionAt = time.Now()

@@ -18,6 +18,10 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
+// browserAppID is both the Chromium --class and the sway app_id used to find
+// and park the music window on Wayland.
+const browserAppID = "minitone-apple"
+
 type Track struct {
 	ID, Title, Artist, Album string
 	Kind                     string // song | album | playlist | artist
@@ -76,6 +80,9 @@ func launch(dir string, visible bool) (context.Context, []context.CancelFunc) {
 		chromedp.Flag("disable-renderer-backgrounding", true),
 		chromedp.Flag("disable-ipc-flooding-protection", true),
 		chromedp.Flag("disable-features", "IntensiveWakeUpThrottling"),
+		// On Wayland --class becomes the app_id, which is how the sway
+		// controller finds the window to move to the scratchpad.
+		chromedp.Flag("class", browserAppID),
 	}
 	if p := browserPath(); p != "" {
 		opts = append(opts, chromedp.ExecPath(p))
@@ -315,11 +322,9 @@ func Connect(dir string, status func(string)) (*Engine, error) {
 			closeAll(vcancels)
 			return nil, err
 		}
-		// Keep the browser that just authenticated. Closing it and reopening
-		// the profile races Chromium's on-disk session flush: the process is
-		// killed (SIGKILL) before it persists the MusicKit cookies, so the
-		// fresh instance loads signed out and the session poll times out.
-		// Parking this window keeps the live session and lands in the same
+		// Keep the browser that just authenticated. A close/reopen cycle still
+		// costs a full profile load and a fresh authorization poll for no gain;
+		// parking this window keeps the live session and lands in the same
 		// hidden state.
 		status("login detected — parking browser…")
 		pctx, pcancel := context.WithTimeout(vctx, 5*time.Second)
@@ -342,16 +347,65 @@ func Connect(dir string, status func(string)) (*Engine, error) {
 	}, nil
 }
 
+// browserCloseTimeout bounds the graceful shutdown. Chromium flushes the
+// profile when it receives Browser.close; killing it first is what loses the
+// Apple Music session, so the kill is only the fallback.
+const browserCloseTimeout = 3 * time.Second
+
+// closeThenKill asks the browser to close and only kills it when the graceful
+// path errors or takes longer than timeout. The two operations are injected so
+// their order can be tested without a real browser.
+func closeThenKill(closeFn func() error, killFn func() error, timeout time.Duration) {
+	done := make(chan error, 1)
+	go func() { done <- closeFn() }()
+	select {
+	case err := <-done:
+		if err == nil {
+			return
+		}
+	case <-time.After(timeout):
+	}
+	_ = killFn()
+}
+
+// Lost reports whether the browser connection is gone: the CDP context is
+// cancelled or its websocket has closed. The source poller uses this to stop
+// pretending a dead browser is just a slow sample.
+func (e *Engine) Lost() bool {
+	e.mu.Lock()
+	ctx := e.ctx
+	e.mu.Unlock()
+	if ctx == nil || ctx.Err() != nil {
+		return true
+	}
+	if c := chromedp.FromContext(ctx); c != nil && c.Browser != nil {
+		select {
+		case <-c.Browser.LostConnection:
+			return true
+		default:
+		}
+	}
+	return false
+}
+
 func (e *Engine) Close() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	// ponytail: SIGKILL instead of graceful Browser.close — instant quit,
-	// profile survives, crash-restore bubbles are suppressed by flags.
-	if c := chromedp.FromContext(e.ctx); c != nil && c.Browser != nil {
-		if p := c.Browser.Process(); p != nil {
-			_ = p.Kill()
-		}
+	ctx := e.ctx
+	closeFn := func() error {
+		tctx, cancel := context.WithTimeout(ctx, browserCloseTimeout)
+		defer cancel()
+		return chromedp.Cancel(tctx)
 	}
+	killFn := func() error {
+		if c := chromedp.FromContext(ctx); c != nil && c.Browser != nil {
+			if p := c.Browser.Process(); p != nil {
+				return p.Kill()
+			}
+		}
+		return nil
+	}
+	closeThenKill(closeFn, killFn, browserCloseTimeout)
 	closeAll(e.cancels)
 }
 

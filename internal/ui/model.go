@@ -242,6 +242,7 @@ type Model struct {
 	playToken playToken
 
 	appleOK       func() bool
+	appleWasOK    bool // previous appleOK sample, to notice a dead browser
 	appleConnect  func(status func(string)) error
 	spec          <-chan [spectrum.BANDS]float32
 	specOwned     bool // the capture was opened by this model, so it must close it
@@ -429,6 +430,7 @@ func New(d Deps) Model {
 		navidromeClient:  d.Nav,
 		libraryScanner:   d.Library,
 		appleOK:          d.AppleConnected,
+		appleWasOK:       d.AppleConnected != nil && d.AppleConnected(),
 		appleConnect:     d.AppleConnect,
 		spec:             d.Spectrum,
 		specOwned:        false,

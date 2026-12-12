@@ -142,6 +142,10 @@ func (a *appleSource) connect() {
 			a.lastErr = err
 		} else {
 			a.client = c
+			// When the browser dies the source must answer "not connected" (so
+			// appleOK turns false and the UI can say so), instead of keeping a
+			// dead client that swallows every command.
+			c.OnLost(func() { a.clientLost(c) })
 			// The UI registers OnEnded before any engine exists, so replay the
 			// registration onto the client that just arrived.
 			if onEnded != nil {
@@ -151,6 +155,18 @@ func (a *appleSource) connect() {
 		a.mu.Unlock()
 		close(done)
 	}()
+}
+
+// clientLost marks the source disconnected after the browser disappears. A
+// stale callback from an older client is ignored.
+func (a *appleSource) clientLost(c *apple.Client) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.client != c {
+		return
+	}
+	a.client = nil
+	a.lastErr = errors.New("Apple Music player closed")
 }
 
 // clientOrWait returns the engine, starting it and waiting up to the context
