@@ -154,6 +154,10 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		m.search.bySource[search.SourceLibrary] = []models.Song{
 			local("Midnight City", "M83", "Hurry Up, We're Dreaming", 244),
 		}
+		// Something is playing while the results stream, so the player bar's
+		// progress and the theme's selection colour are both exercised.
+		m.lastSong = yt("Midnight City", "M83", 244, 320)
+		p.SetPreview("Midnight City", "M83", "", "youtube", 102, 244, 72)
 		m.focus = FocusList
 		m.tabPos = 1
 		m.search.cursor = 1

@@ -380,6 +380,12 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 	case "k", "up":
 		m.moveTab(-1)
 		return m.maybeFetchThumb()
+	case "g":
+		m.jumpTab(0)
+		return m, nil
+	case "G":
+		m.jumpTab(-1)
+		return m, nil
 	}
 
 	// climat's transport letters, plus cliamp's: z/b step, x plays/pauses and v

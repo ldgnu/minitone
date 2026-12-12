@@ -30,9 +30,9 @@ func (m Model) renderHelpModal(w, h int) []string {
 	for row := 0; row < h-2; row++ {
 		switch {
 		case row == footerRow:
-			body = append(body, m.styles.HintKey.Render("esc")+
+			body = append(body, m.styles.HintKey.Render(m.keys.Esc.key)+
 				m.styles.Dimmed.Render(" cerrar · ")+
-				m.styles.HintKey.Render("ctrl+k"))
+				m.styles.HintKey.Render(m.keys.HelpAlt.key))
 		case row < 16:
 			var b strings.Builder
 			for i := 0; i < 3; i++ {
@@ -119,7 +119,7 @@ func (m Model) helpColumns() [3][]helpRow {
 			{k.ClearQueue.key, "vaciar cola"},
 			{k.Enqueue.key + "/" + k.EnqueueAll.key, "agregar"},
 			{k.Theme.key, "tema"},
-			{"?/ctrl+k", "ayuda"},
+			{m.keys.HelpKey.key + "/" + m.keys.HelpAlt.key, "ayuda"},
 			{k.QuitKey.key, "salir"},
 		},
 	}

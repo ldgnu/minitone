@@ -77,6 +77,7 @@ type KeyMap struct {
 	Playlists binding
 	Help      binding
 	HelpKey   binding
+	HelpAlt   binding
 	Quit      binding
 	QuitKey   binding
 	Theme     binding
@@ -123,6 +124,9 @@ func NewKeyMap() KeyMap {
 		Help:      binding{"ctrl+/", "help"},
 		// "?" is the portable one: ctrl+/ is not reported by every terminal.
 		HelpKey: binding{"?", "help"},
+		// ctrl+k is the modern muscle-memory binding; all three open the same
+		// modal.
+		HelpAlt: binding{"ctrl+k", "help"},
 		Quit:    binding{"ctrl+c", "quit"},
 		QuitKey: binding{"q", "quit"},
 		Theme:   binding{"ctrl+t", "theme"},
@@ -175,6 +179,7 @@ func (k *KeyMap) Apply(overrides map[string]string) {
 	set(&k.Playlists, "playlists")
 	set(&k.Help, "help")
 	set(&k.HelpKey, "help")
+	set(&k.HelpAlt, "help_alt")
 	set(&k.Theme, "theme")
 	set(&k.Video, "video")
 	set(&k.Repeat, "repeat")
@@ -217,6 +222,7 @@ func (k KeyMap) resolve(key string) action {
 		{k.Playlists, actPlaylists},
 		{k.Help, actHelp},
 		{k.HelpKey, actHelpKey},
+		{k.HelpAlt, actHelp},
 		{k.Quit, actQuit},
 		{k.Theme, actCycleTheme},
 		{k.Video, actToggleVideo},
@@ -284,7 +290,7 @@ func (m Model) hintsFor() []hint {
 			{k.Tab.key, "pestaña"},
 			{k.Esc.key, "salir"},
 			{k.Player.key, "player"},
-			{k.Help.key, "ayuda"},
+			{k.HelpKey.key, "ayuda"},
 		}
 	}
 	if m.tab == tabQueue {
@@ -303,7 +309,7 @@ func (m Model) hintsFor() []hint {
 		{"/", "filtrar"},
 		{k.Enqueue.key, "cola"},
 		{k.Favorite.key, "favorito"},
-		{k.Help.key, "ayuda"},
+		{k.HelpKey.key, "ayuda"},
 	}
 }
 

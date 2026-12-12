@@ -792,6 +792,23 @@ func (m *Model) moveTab(delta int) {
 	m.clampTabPos()
 }
 
+// jumpTab moves the one cursor to the first or last row of the active tab.
+func (m *Model) jumpTab(to int) {
+	n := m.tabListLen()
+	if n == 0 {
+		return
+	}
+	if to < 0 {
+		to = n - 1
+	}
+	if m.tab == tabQueue {
+		m.queue.SetCursor(to)
+		return
+	}
+	m.tabPos = to
+	m.clampTabPos()
+}
+
 func (m *Model) moveCursor(delta int) {
 	groups := m.search.groups()
 	if len(groups) == 0 {

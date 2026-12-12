@@ -54,6 +54,31 @@ type Styles struct {
 }
 
 func NewStyles(t Theme) Styles {
+	// Semantic normalisation: a theme that leaves a role empty still gets a
+	// legible selection, progress bar and knob. These are fallbacks between the
+	// seven existing fields, not new colours.
+	if t.Primary == "" {
+		t.Primary = t.Active
+	}
+	if t.Primary == "" {
+		t.Primary = t.Highlight
+	}
+	if t.Highlight == "" {
+		t.Highlight = t.Primary
+	}
+	if t.Progress == "" {
+		t.Progress = t.Primary
+	}
+	if t.ProgressBg == "" {
+		t.ProgressBg = t.Dimmed
+	}
+	if t.ProgressBg == "" {
+		t.ProgressBg = t.Primary
+	}
+	if t.Error == "" {
+		t.Error = t.Primary
+	}
+
 	return Styles{
 		Header: lipgloss.NewStyle().Foreground(t.Primary).Bold(true),
 
