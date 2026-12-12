@@ -100,7 +100,7 @@ func (m Model) applyAppleGroups(msg appleGroupsMsg) (tea.Model, tea.Cmd) {
 	m.apple.groups = msg.groups
 	m.apple.err = msg.err
 	if msg.err != nil && m.apple.groups.Songs == nil && m.apple.groups.Liked == nil {
-		m.notice = warnNotice("Apple Music", errText(msg.err), "")
+		m.notice = errorNotice("Apple Music", errText(msg.err), "esc cerrar")
 	}
 	m.clampTabPos()
 	m, cmd := m.maybeFetchThumb()
@@ -113,7 +113,7 @@ func (m Model) applyAppleTracks(msg appleTracksMsg) (tea.Model, tea.Cmd) {
 	}
 	m.apple.loading = false
 	if msg.err != nil {
-		m.notice = warnNotice("no pude abrir "+msg.song.DisplayTitle(), errText(msg.err), "")
+		m.notice = errorNotice("no pude abrir "+msg.song.DisplayTitle(), errText(msg.err), "esc cerrar")
 		return m, nil
 	}
 	opened := msg.song

@@ -104,11 +104,13 @@ func TestQueueNextAndLastKeys(t *testing.T) {
 
 // The footer and the help modal document the new keys.
 func TestJumpKeysAreDocumented(t *testing.T) {
-	search := Screenshot("search", 100, 28, "terminal")
-	for _, want := range []string{"D disco", ">/< tema", "\\ mute", "ctrl+x player"} {
-		if !strings.Contains(search, want) {
-			t.Fatalf("list footer missing %q:\n%s", want, search)
-		}
+	album := Screenshot("jump-album", 100, 28, "terminal")
+	if !strings.Contains(album, "D disco") {
+		t.Fatalf("album action bar missing D disco:\n%s", album)
+	}
+	artist := Screenshot("jump-artist", 100, 28, "terminal")
+	if !strings.Contains(artist, "R artista") {
+		t.Fatalf("artist action bar missing R artista:\n%s", artist)
 	}
 
 	help := Screenshot("help", 100, 28, "terminal")

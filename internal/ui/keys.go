@@ -340,25 +340,12 @@ func (m Model) hintsFor() []hint {
 			{k.HelpKey.key, "ayuda"},
 		}
 	}
-	if m.tab == tabQueue {
-		return []hint{
-			{"j/k", "mover"},
-			{k.Tab.key, "buscar"},
-			{"J/K", "reordenar"},
-			{k.Enter.key, "reproducir"},
-			{k.Delete.key, "quitar"},
-			{k.ClearQueue.key, "vaciar"},
-			{k.Esc.key, "volver"},
+	if actions := m.actionHints(); len(actions) > 0 {
+		if m.grid && m.tabIsCatalog() && m.apple.open == nil {
+			// The grid keeps its row/card switch, after the three row actions.
+			actions = append(actions[:len(actions)-1], hint{"v", "filas"}, actions[len(actions)-1])
 		}
-	}
-	if m.grid && m.tabIsCatalog() && m.apple.open == nil {
-		return []hint{
-			{"j/k", "mover"},
-			{k.Enter.key, "abrir"},
-			{k.Tab.key, "buscar"},
-			{"v", "filas"},
-			{k.HelpKey.key, "ayuda"},
-		}
+		return actions
 	}
 	return []hint{
 		{"j/k", "mover"},
@@ -366,8 +353,66 @@ func (m Model) hintsFor() []hint {
 		{">/<", "tema"},
 		{"\\", "mute"},
 		{k.PlayerAlt.key, "player"},
-		{k.Album.key, "disco"},
 		{k.HelpKey.key, "ayuda"},
+	}
+}
+
+// actionHints is the contextual action bar: the three things that work on the
+// selected row, by its type, plus help. It returns nil when nothing is
+// selected, so the generic navigation hints take over instead of describing
+// actions that would do nothing.
+func (m Model) actionHints() []hint {
+	k := m.keys
+	help := hint{k.HelpKey.key, "ayuda"}
+
+	if m.tab == tabQueue {
+		return []hint{
+			{k.Enter.key, "reproducir"},
+			{k.Delete.key, "quitar"},
+			{k.MoveUp.key + "/" + k.MoveDown.key, "mover"},
+			help,
+		}
+	}
+	if m.tab == tabFavorites || m.tab == tabHistory {
+		return []hint{
+			{k.Enter.key, "reproducir"},
+			{k.Delete.key, "olvidar"},
+			{k.Favorite.key, "favorito"},
+			help,
+		}
+	}
+
+	sel := m.selectedTabSong()
+	if sel == nil {
+		return nil
+	}
+	switch sel.Kind {
+	case "album":
+		return []hint{
+			{k.Enter.key, "abrir"},
+			{k.Enqueue.key, "encolar todo"},
+			{k.Album.key, "disco"},
+			help,
+		}
+	case "playlist":
+		return []hint{
+			{k.Enter.key, "abrir"},
+			{k.Enqueue.key, "encolar"},
+			{k.ClearQueue.key, "vaciar"},
+			help,
+		}
+	case "artist":
+		return []hint{
+			{k.Enter.key, "buscar"},
+			{k.Artist.key, "artista"},
+			help,
+		}
+	}
+	return []hint{
+		{k.Enter.key, "reproducir"},
+		{k.Enqueue.key, "encolar"},
+		{k.Favorite.key, "favorito"},
+		help,
 	}
 }
 
@@ -416,11 +461,14 @@ func (m Model) panelHints() []hint {
 }
 
 func (m Model) noticeHints() []hint {
+	if m.notice.retry == retrySession {
+		return []hint{{m.keys.Delete.key, "olvidar"}, {m.keys.Esc.key, "cerrar"}}
+	}
 	if m.notice.retryable {
-		return []hint{{"r", "retry"}, {"esc", "dismiss"}}
+		return []hint{{"r", "reintentar"}, {m.keys.Esc.key, "cerrar"}}
 	}
 	if m.notice.action != "" {
-		return []hint{{"esc", "dismiss"}}
+		return []hint{{m.keys.Esc.key, "cerrar"}}
 	}
 	return nil
 }

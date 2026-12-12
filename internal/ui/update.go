@@ -123,13 +123,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil // superseded by a newer selection
 		}
 		m.err = msg.err
-		m.notice = errorNotice("cannot play "+m.lastSong.DisplayTitle(), errText(msg.err), "[esc] dismiss")
+		m.notice = errorNotice("cannot play "+m.lastSong.DisplayTitle(), errText(msg.err), "esc cerrar")
 		return m, nil
 
 	case playerErrMsg:
 		if msg.err != nil {
 			m.err = msg.err
-			m.notice = errorNotice("playback error", errText(msg.err), "[n] next  [esc] dismiss")
+			m.notice = errorNotice("playback error", errText(msg.err), "n siguiente · esc cerrar")
 		}
 		return m, nil
 
@@ -147,7 +147,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case error:
 		m.err = msg
-		m.notice = errorNotice("unexpected error", errText(msg), "[esc] dismiss")
+		m.notice = errorNotice("unexpected error", errText(msg), "esc cerrar")
 		return m, nil
 	}
 	return m, nil
@@ -171,7 +171,7 @@ func (m Model) onTick() (tea.Model, tea.Cmd) {
 	if m.appleOK != nil {
 		ok := m.appleOK()
 		if m.appleWasOK && !ok {
-			m.notice = warnNotice("el player de Apple se cerró · ctrl+a reconectar", "", "")
+			m.notice = appleRetryNotice("el player de Apple se cerró", nil)
 		}
 		m.appleWasOK = ok
 	}
@@ -229,7 +229,9 @@ func (m *Model) applySearchEvent(ev search.Event) tea.Cmd {
 		m.search.running = false
 	}
 
-	// Report failures without wiping the results we did get.
+	// Report failures without wiping the results we did get. A failure stays on
+	// screen until esc or r: the user asked for these results, so losing the
+	// message on a timer hides why a source is missing.
 	if len(m.search.failures) > 0 {
 		fails := m.search.failuresList()
 		first := fails[0]
@@ -240,8 +242,6 @@ func (m *Model) applySearchEvent(ev search.Event) tea.Cmd {
 		}
 		if m.search.total() > 0 {
 			n.detail = fmt.Sprintf("%d results from other sources · %s", m.search.total(), hintForSource(first.Source, first.Err))
-			n.sticky = false
-			n.ttl = 10 * time.Second
 		}
 		m.notice = n
 	} else if m.search.total() > 0 {
@@ -561,8 +561,26 @@ func (m *Model) triggerSearch() tea.Cmd {
 	return nil
 }
 
+// retryAction re-runs whatever the active notice says failed. It is the "r"
+// key: search, Apple connect or library scan, never a blind retry of the wrong
+// thing.
+func (m *Model) retryAction() tea.Cmd {
+	kind := m.notice.retry
+	m.notice = notice{}
+	switch kind {
+	case retryApple:
+		return m.connectApple()
+	case retryScan:
+		m.startScanCmd()
+		return nil
+	case retrySearch:
+		return m.retrySearch()
+	}
+	return nil
+}
+
 // retrySearch re-runs the last query immediately (no debounce).
-func (m Model) retrySearch() tea.Cmd {
+func (m *Model) retrySearch() tea.Cmd {
 	if m.sm == nil || m.search.lastQuery == "" {
 		return nil
 	}
@@ -571,7 +589,7 @@ func (m Model) retrySearch() tea.Cmd {
 	for _, s := range m.activeSourceNames() {
 		m.search.pending[s] = true
 	}
-	m.notice = infoNotice("retrying "+m.search.lastQuery, "", "")
+	m.notice = infoNotice("reintentando "+m.search.lastQuery, "", "")
 	m.sm.SearchNow(m.search.lastQuery)
 	return m.waitSearchEvents()
 }
@@ -602,6 +620,10 @@ func (m *Model) onScan(st library.ScanStatus) {
 	m.lib.status = scanStatusText(st)
 	if !st.Running && m.libraryScanner != nil {
 		m.lib.sections = m.libraryScanner.Groups()
+		if st.Err != nil {
+			m.notice = scanRetryNotice(st.Err)
+			return
+		}
 		if n := m.libraryScanner.Len(); n > 0 {
 			m.notice = okNotice(fmt.Sprintf("library indexed · %d tracks", n), "", "")
 		}
@@ -699,15 +721,10 @@ func (m *Model) restoreSession() {
 		m.lastSong = sess.Song
 	}
 
-	n := infoNotice(
+	m.notice = sessionNotice(
 		fmt.Sprintf("session restored · %d tracks", m.queue.Len()),
 		"press enter or n to play",
-		"[d] clear",
 	)
-	n.retryable = true // enables the d shortcut above
-	n.sticky = false
-	n.ttl = 12 * time.Second
-	m.notice = n
 }
 
 func containsSong(songs []models.Song, target models.Song) bool {
@@ -1149,7 +1166,7 @@ type appleConnectMsg struct{ err error }
 // appears because you typed a word is startling. Pressing ctrl+a is consent.
 func (m *Model) connectApple() tea.Cmd {
 	if m.appleConnect == nil {
-		m.notice = warnNotice("Apple Music is disabled", "set \"apple_music\": true in config.json", "")
+		m.notice = errorNotice("Apple Music is disabled", "set \"apple_music\": true in config.json", "esc cerrar")
 		return nil
 	}
 	if m.appleOK != nil && m.appleOK() {
@@ -1165,13 +1182,14 @@ func (m *Model) connectApple() tea.Cmd {
 
 func (m Model) applyAppleConnect(msg appleConnectMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
-		m.notice = warnNotice("Apple Music did not connect", errText(msg.err), "")
+		m.notice = appleRetryNotice("Apple Music did not connect", msg.err)
 		return m, nil
 	}
 	m.notice = okNotice("Apple Music connected", "tab to Apple Music and search", "")
 	// A search that already failed for want of a session is worth rerunning.
 	if m.search.lastQuery != "" && strings.EqualFold(m.search.restrict, "apple") {
-		return m, m.retrySearch()
+		cmd := m.retrySearch()
+		return m, cmd
 	}
 	return m, nil
 }
@@ -1204,7 +1222,7 @@ func (m *Model) cycleSource(delta int) tea.Cmd {
 	if strings.EqualFold(m.search.restrict, "apple") {
 		if m.appleOK == nil || !m.appleOK() {
 			// Land them on the action instead of on an empty shelf.
-			m.notice = warnNotice("Apple Music is not connected", m.keys.Apple.key+" to sign in", "")
+			m.notice = appleConnectNotice(m.keys.Apple.key + " to sign in")
 			return nil
 		}
 		// Entering the shelf refreshes it: liked and new are the account's own

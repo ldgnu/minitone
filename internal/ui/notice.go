@@ -15,10 +15,21 @@ const (
 	noticeError
 )
 
+// retryKind says what the "r" key should re-run when a notice is retryable.
+type retryKind int
+
+const (
+	retryNone retryKind = iota
+	retrySearch
+	retryApple
+	retryScan
+	retrySession
+)
+
 // notice is the single status message shown under the results.
 //
 // Errors must always tell the user how to continue, so a notice carries an
-// optional action hint such as "[r] retry".
+// optional action hint such as "r reintentar · esc cerrar".
 type notice struct {
 	text   string
 	detail string
@@ -29,6 +40,9 @@ type notice struct {
 	sticky bool
 	// retryable marks a notice whose action key is "r".
 	retryable bool
+	// retry is the action "r" re-runs; retryNone means there is nothing to
+	// retry. retrySession is the special case where "d" clears the session.
+	retry retryKind
 }
 
 func (n notice) empty() bool { return n.text == "" }
@@ -80,8 +94,42 @@ func errorNotice(text, detail, action string) notice {
 
 // retryNotice is an error the user can try again right away.
 func retryNotice(text string, err error) notice {
-	n := errorNotice(text, errText(err), "[r] retry  [esc] dismiss")
+	return retryNoticeKind(text, errText(err), retrySearch, err)
+}
+
+// retryNoticeKind builds a sticky, retryable error with the action key that
+// makes sense for the failure (search, Apple connect, library scan).
+func retryNoticeKind(text, detail string, kind retryKind, err error) notice {
+	if detail == "" {
+		detail = errText(err)
+	}
+	n := errorNotice(text, detail, "r reintentar · esc cerrar")
 	n.retryable = true
+	n.retry = kind
+	return n
+}
+
+// appleRetryNotice is a failed Apple connection; "r" tries to connect again.
+func appleRetryNotice(text string, err error) notice {
+	return retryNoticeKind(text, errText(err), retryApple, nil)
+}
+
+// appleConnectNotice is shown when an Apple action needs a session. "r" is the
+// connect action, so the retry key and ctrl+a do the same thing.
+func appleConnectNotice(detail string) notice {
+	return retryNoticeKind("Apple Music is not connected", detail, retryApple, nil)
+}
+
+// scanRetryNotice is a failed library scan; "r" starts it again.
+func scanRetryNotice(err error) notice {
+	return retryNoticeKind("no pude escanear la biblioteca", errText(err), retryScan, nil)
+}
+
+// sessionNotice offers to clear the restored session with d.
+func sessionNotice(text, detail string) notice {
+	n := infoNotice(text, detail, "d olvidar")
+	n.retryable = true
+	n.retry = retrySession
 	return n
 }
 

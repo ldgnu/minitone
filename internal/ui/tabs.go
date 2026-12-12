@@ -223,7 +223,7 @@ func (m *Model) switchTab(to tab) tea.Cmd {
 
 	if m.tabIsApple() {
 		if m.appleOK == nil || !m.appleOK() {
-			m.notice = warnNotice("Apple Music is not connected", m.keys.Apple.key+" to sign in", "")
+			m.notice = appleConnectNotice(m.keys.Apple.key + " to sign in")
 			return nil
 		}
 		return m.refreshApple(m.search.term)
@@ -524,7 +524,7 @@ func (m *Model) openFilteredAppleTab(target tab, term string) tea.Cmd {
 	m.apple.tracks = nil
 	m.search.restrict = m.tabScope()
 	if m.appleOK == nil || !m.appleOK() {
-		m.notice = warnNotice("Apple Music is not connected", m.keys.Apple.key+" to sign in", "")
+		m.notice = appleConnectNotice(m.keys.Apple.key + " to sign in")
 		return nil
 	}
 	return m.refreshApple(term)

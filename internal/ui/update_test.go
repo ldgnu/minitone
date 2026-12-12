@@ -1089,7 +1089,7 @@ func TestFooterReflectsFocus(t *testing.T) {
 
 	m.focus = FocusList
 	footer := lastLine(m.View())
-	if !strings.Contains(footer, "tab buscar") {
+	if !strings.Contains(footer, "enter reproducir") {
 		t.Fatalf("list footer = %q", footer)
 	}
 

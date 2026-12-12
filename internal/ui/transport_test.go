@@ -108,10 +108,12 @@ func TestPunctuationTypesWhileFiltering(t *testing.T) {
 }
 
 func TestTransportKeysAreDocumented(t *testing.T) {
+	// The list footer is the contextual action bar now; the transport keys are
+	// documented in the help modal, which must keep every one of them.
 	search := Screenshot("search", 100, 28, "terminal")
-	for _, want := range []string{">/< tema", "\\ mute", "ctrl+x player"} {
+	for _, want := range []string{"enter reproducir", "f favorito"} {
 		if !strings.Contains(search, want) {
-			t.Fatalf("list footer missing %q:\n%s", want, search)
+			t.Fatalf("list action bar missing %q:\n%s", want, search)
 		}
 	}
 	help := Screenshot("help", 100, 28, "terminal")

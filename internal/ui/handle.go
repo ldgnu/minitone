@@ -81,16 +81,18 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.handleEscape()
 	}
 
-	// A retryable error takes precedence: r retries the failed search.
-	if m.notice.active() && m.notice.retryable && key == "r" {
-		return m, m.retrySearch()
-	}
-
-	// "d" on the restored-session notice clears the stored session, so a stale
-	// queue can be discarded with the same key that works everywhere else.
-	if m.notice.active() && m.notice.retryable && key == m.keys.Delete.key {
-		m.clearSession()
-		return m, nil
+	// A retryable error takes precedence: r re-runs the action that failed
+	// (search, Apple connect, library scan).
+	if m.notice.active() && m.notice.retryable {
+		if key == "r" && m.notice.retry != retrySession {
+			return m, m.retryAction()
+		}
+		// "d" on the restored-session notice clears the stored session, so a
+		// stale queue can be discarded with the same key that works elsewhere.
+		if key == m.keys.Delete.key && m.notice.retry == retrySession {
+			m.clearSession()
+			return m, nil
+		}
 	}
 
 	if m.focus == FocusList {
@@ -278,7 +280,7 @@ func (m *Model) togglePause() tea.Cmd {
 		return nil
 	}
 	if err := m.player.TogglePause(); err != nil {
-		m.notice = errorNotice("mpv is not responding", errText(err), "[esc] dismiss")
+		m.notice = errorNotice("mpv is not responding", errText(err), "esc cerrar")
 	}
 	return nil
 }
