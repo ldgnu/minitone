@@ -25,6 +25,7 @@ const (
 type libraryState struct {
 	open     bool
 	level    libLevel
+	section  int // index into sections, kept while drilling down
 	cursor   int // cursor in the current level
 	scroll   int
 	sections []library.Group
@@ -36,6 +37,7 @@ type libraryState struct {
 // reset returns to the section list.
 func (l *libraryState) reset() {
 	l.level = libSections
+	l.section = 0
 	l.cursor = 0
 	l.scroll = 0
 	l.names = nil
@@ -68,7 +70,8 @@ func (m *Model) enterLibrary() tea.Cmd {
 		if lib.cursor < 0 || lib.cursor >= len(lib.sections) {
 			return nil
 		}
-		sec := lib.sections[lib.cursor]
+		lib.section = lib.cursor
+		sec := lib.sections[lib.section]
 		switch sec.Name {
 		case "Artists":
 			lib.names = sc.Artists()
@@ -101,7 +104,7 @@ func (m *Model) enterLibrary() tea.Cmd {
 			return nil
 		}
 		name := lib.names[lib.cursor]
-		switch lib.sections[lib.cursor].Name {
+		switch lib.sections[lib.section].Name {
 		case "Artists":
 			lib.items = sc.SongsByArtist(name)
 		case "Albums":

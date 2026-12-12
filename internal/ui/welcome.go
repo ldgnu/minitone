@@ -144,10 +144,16 @@ func (m Model) renderWelcomeFull(w, h int) string {
 	return padBlockLines(lines, h)
 }
 
-// welcomeBoxLines draws a bordered panel exactly w×h: rounded border, the title
-// in the top rule and the body clipped/padded to the interior. No new colours:
-// the rule uses Dimmed and the title PanelTitle.
+// welcomeBoxLines draws a focused bordered panel (welcome and the library's
+// active column).
 func (m Model) welcomeBoxLines(title string, body []string, w, h int) []string {
+	return m.panelBoxLines(title, body, w, h, true)
+}
+
+// panelBoxLines draws a bordered panel exactly w×h: rounded border, the title
+// in the top rule and the body clipped/padded to the interior. No new colours:
+// the rule uses Dimmed, the focused title PanelTitle and the rest Header.
+func (m Model) panelBoxLines(title string, body []string, w, h int, focused bool) []string {
 	if w < 4 || h < 3 {
 		out := make([]string, h)
 		for i := range out {
@@ -162,9 +168,13 @@ func (m Model) welcomeBoxLines(title string, body []string, w, h int) []string {
 		rule = 0
 	}
 
+	titleStyle := m.styles.Header
+	if focused {
+		titleStyle = m.styles.PanelTitle
+	}
 	out := make([]string, 0, h)
 	out = append(out, m.styles.Dimmed.Render("╭─ ")+
-		m.styles.PanelTitle.Render(label)+
+		titleStyle.Render(label)+
 		m.styles.Dimmed.Render(" "+strings.Repeat("─", rule)+"╮"))
 	for i := 0; i < innerH; i++ {
 		out = append(out, m.styles.Dimmed.Render("│")+

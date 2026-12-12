@@ -471,6 +471,10 @@ func TestFavoritesPanelKeys(t *testing.T) {
 	m.favs.Add(song("b"))
 	m.tab = tabFavorites
 	m.focus = FocusList
+	// results() left a search term behind; the local filter would hide both
+	// favourites, which is not what this key test is about.
+	m.search.query = ""
+	m.search.term = ""
 
 	m = press(t, m, "a")
 	if m.queue.Len() != 1 {

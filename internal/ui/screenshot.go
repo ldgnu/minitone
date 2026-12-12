@@ -131,6 +131,8 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		m.focus = FocusSearch
 
 	case "search":
+		// 4 YouTube + 2 Radio + 5 Navidrome + 1 Library = 12 results across
+		// the four sources, the example the design uses.
 		groups("lofi",
 			yt("lofi hip hop radio 📚 - beats to relax/study to", "Lofi Girl", 0, 0),
 			yt("1 A.M Study Music - [lofi hip hop]", "Chillhop Music", 7200, 320),
@@ -140,6 +142,16 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		m.search.bySource[search.SourceRadio] = []models.Song{
 			radio("Lofi Radio", "lofi"),
 			radio("Jazz Radio Berlin", "jazz"),
+		}
+		m.search.bySource[search.SourceNavidrome] = []models.Song{
+			{Source: models.SourceNavidrome, Title: "Blue in Green", Artist: "Miles Davis", Album: "Kind of Blue", Duration: 337},
+			{Source: models.SourceNavidrome, Title: "Naima", Artist: "John Coltrane", Album: "Giant Steps", Duration: 266},
+			{Source: models.SourceNavidrome, Title: "So What", Artist: "Miles Davis", Album: "Kind of Blue", Duration: 545},
+			{Source: models.SourceNavidrome, Title: "Freddie Freeloader", Artist: "Miles Davis", Album: "Kind of Blue", Duration: 586},
+			{Source: models.SourceNavidrome, Title: "Lonely Woman", Artist: "Ornette Coleman", Album: "The Shape of Jazz to Come", Duration: 299},
+		}
+		m.search.bySource[search.SourceLibrary] = []models.Song{
+			local("Midnight City", "M83", "Hurry Up, We're Dreaming", 244),
 		}
 		m.focus = FocusList
 		m.search.cursor = 1
@@ -167,7 +179,10 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		q.Add(yt("Strobe", "deadmau5", 600, 256))
 		q.Add(local("Redbone", "Childish Gambino", "Awaken, My Love!", 327))
 		q.Add(radio("Jazz Radio Berlin", "jazz"))
-		q.SetCursor(2)
+		for i := 0; i < 20; i++ {
+			q.Add(yt("Queue track "+itoa(i+1), "Various", 180+i, 320))
+		}
+		q.SetCursor(0)
 		m.tab = tabQueue
 		m.focus = FocusList
 
@@ -215,6 +230,7 @@ func Screenshot(scenario string, w, h int, theme string) string {
 		}
 		m.lib.status = "412 tracks · scanned 3/3 folders"
 		m.lib.cursor = 1
+		m.lib.section = 1
 		m.panel = PanelLibrary
 
 	case "playlists":

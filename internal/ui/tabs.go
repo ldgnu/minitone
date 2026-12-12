@@ -81,7 +81,40 @@ func (m Model) tabIsApple() bool {
 
 // tabRows is what the one list is showing. One function, so the cursor, the
 // renderer and "play what is selected" can never disagree about the list.
+//
+// On the local tabs (queue, favourites, history) the filter applies in memory:
+// there is nothing to search, and a filter that does not narrow the list would
+// make the counter lie. Todo is the search manager's job and Apple refreshes
+// its catalogue with the same text, so neither is filtered twice.
 func (m Model) tabRows() []models.Song {
+	rows := m.tabRowsUnfiltered()
+	if m.search.term == "" || m.tab == tabAll || m.tabIsApple() {
+		return rows
+	}
+	return filterSongs(rows, m.search.term)
+}
+
+// tabTotalLen is how many rows the tab would show without the local filter.
+func (m Model) tabTotalLen() int { return len(m.tabRowsUnfiltered()) }
+
+func filterSongs(rows []models.Song, term string) []models.Song {
+	term = strings.ToLower(strings.TrimSpace(term))
+	if term == "" {
+		return rows
+	}
+	out := make([]models.Song, 0, len(rows))
+	for _, s := range rows {
+		if strings.Contains(strings.ToLower(s.Title), term) ||
+			strings.Contains(strings.ToLower(s.Artist), term) ||
+			strings.Contains(strings.ToLower(s.Album), term) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// tabRowsUnfiltered is the complete list behind the active tab.
+func (m Model) tabRowsUnfiltered() []models.Song {
 	if m.apple.open != nil && m.tabIsApple() {
 		// An opened album or playlist replaces the shelf until esc.
 		return m.apple.tracks
@@ -216,6 +249,55 @@ func tabByDigit(key string) (tab, bool) {
 // only what Enter does with it changes.
 func (m Model) renderFilter(w int) string { return m.renderSearch() }
 
+// searchCounter is the right-hand side of the filter row. It always reports
+// what is actually visible: the live search totals on Todo, "N de M" when a
+// local tab is filtered, and the catalogue size on the Apple shelves.
+func (m Model) searchCounter() string {
+	switch {
+	case m.tabIsApple():
+		if n := m.tabListLen(); n > 0 {
+			return m.styles.Dimmed.Render(fmt.Sprintf("%d tema%s", n, plural(n)))
+		}
+		return ""
+
+	case m.tab != tabAll:
+		visible, total := m.tabListLen(), m.tabTotalLen()
+		if visible == 0 && total == 0 {
+			return ""
+		}
+		if m.search.term != "" && visible != total {
+			return m.styles.Dimmed.Render(fmt.Sprintf("%d de %d", visible, total))
+		}
+		return m.styles.Dimmed.Render(fmt.Sprintf("%d tema%s", visible, plural(visible)))
+	}
+
+	// Todo: the live state of the source fan-out.
+	if fails := m.search.failuresList(); len(fails) > 0 && !m.search.running {
+		name := sourceAlias(fails[0].Source)
+		if len(fails) > 1 {
+			name = fmt.Sprintf("%d fuentes", len(fails))
+		}
+		return m.styles.Error.Render("✕ " + name + " · r reintentar")
+	}
+	if m.search.running {
+		pending := len(m.search.pendingSources())
+		sources := len(m.sources)
+		if sources < pending {
+			sources = pending
+		}
+		if pending > 0 {
+			return m.styles.Dimmed.Render(fmt.Sprintf("%s %d/%d fuentes · %d recibidos",
+				m.spinner(), pending, sources, m.search.total()))
+		}
+	}
+	if n := m.search.total(); n > 0 {
+		groups := len(m.search.groups())
+		return m.styles.Dimmed.Render(fmt.Sprintf("%d resultado%s · %d fuente%s",
+			n, plural(n), groups, plural(groups)))
+	}
+	return ""
+}
+
 // renderTabBar is the row of tabs. The active one carries the accent; the rest
 // are dimmed but fully readable, because a tab you cannot read is a tab you do
 // not know exists.
@@ -257,6 +339,12 @@ func (m Model) renderTabContent(w, h int) string {
 			return m.renderWelcomePlaying(w, h)
 		}
 		return m.renderWelcome(w, h)
+	}
+	if m.tab == tabAll {
+		return m.renderSearchBody(w, h)
+	}
+	if m.tab == tabQueue {
+		return m.renderQueueBody(w, h)
 	}
 	header := ""
 	if m.apple.open != nil {

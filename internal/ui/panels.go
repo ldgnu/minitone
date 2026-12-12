@@ -154,18 +154,181 @@ func (m Model) renderEmptyPanel(w, h int, title, hint string) string {
 // ── local library ───────────────────────────────────────────────────────────
 
 func (m Model) renderLibraryPanel(w, h int) string {
+	// Narrow or short: keep the single drill-down pane. At 100x28 the three
+	// yazi-style columns fit comfortably; below that they would be slivers.
+	if w < 76 || m.compact() {
+		return m.renderLibrarySingle(w, h)
+	}
+	return m.renderLibraryColumns(w, h)
+}
+
+// libraryStatusLine is the last body row: what is indexed and what to do next.
+func (m Model) libraryStatusLine() string {
+	if m.lib.status != "" {
+		return m.lib.status
+	}
+	if m.libraryScanner == nil || len(m.libraryScanner.Dirs()) == 0 {
+		return "configurá library_paths en config.json"
+	}
+	if m.libraryScanner.Scanning() {
+		return "escaneando…"
+	}
+	return fmt.Sprintf("%d temas · ctrl+s escanear", m.libraryScanner.Len())
+}
+
+// renderLibraryColumns is the three-pane browser: sections 18, names 26,
+// tracks 52 at 100 columns, with the status row underneath.
+func (m Model) renderLibraryColumns(w, h int) string {
+	status := m.libraryStatusLine()
+	panelH := maxInt(h-1, 3)
+	content := w - 2
+	leftW := maxInt(14, content*18/98)
+	centerW := maxInt(16, content*26/98)
+	rightW := content - leftW - centerW - 2
+	if rightW < 20 {
+		return m.renderLibrarySingle(w, h)
+	}
+
+	leftTitle := "secciones"
+	centerTitle := "nombres"
+	if name := m.currentSectionName(); name != "" {
+		centerTitle = name
+	}
+	rightTitle := "temas"
+	if m.lib.level == libTracks {
+		rightTitle = fmt.Sprintf("%d temas", len(m.lib.items))
+	}
+
+	left := m.panelBoxLines(leftTitle,
+		m.librarySectionColumn(leftW-3, panelH-2), leftW, panelH, m.lib.level == libSections)
+	center := m.panelBoxLines(centerTitle,
+		m.libraryNamesColumn(centerW-3, panelH-2), centerW, panelH, m.lib.level == libNames)
+	right := m.panelBoxLines(rightTitle,
+		m.libraryTracksColumn(rightW-3, panelH-2), rightW, panelH, m.lib.level == libTracks)
+
+	lines := make([]string, 0, h)
+	for i := 0; i < panelH; i++ {
+		lines = append(lines, " "+lineAt(left, i)+" "+lineAt(center, i)+" "+lineAt(right, i)+" ")
+	}
+	lines = append(lines, " "+m.styles.Dimmed.Render(truncate(status, w-1)))
+	return padBlockLines(lines, h)
+}
+
+func (m Model) currentSectionName() string {
+	if m.lib.section >= 0 && m.lib.section < len(m.lib.sections) {
+		return m.lib.sections[m.lib.section].Name
+	}
+	return ""
+}
+
+func (m Model) librarySectionColumn(w, rows int) []string {
+	if len(m.lib.sections) == 0 {
+		return []string{m.styles.Dimmed.Render("sin nada indexado")}
+	}
+	out := make([]string, 0, rows)
+	for i, s := range m.lib.sections {
+		if i >= rows {
+			break
+		}
+		mark := "  "
+		style := m.styles.Item
+		if m.lib.level == libSections && i == m.lib.cursor {
+			mark = m.styles.CursorMark.Render("▸ ")
+			style = m.styles.Selected
+		} else if i == m.lib.section {
+			mark = m.styles.Source.Render("· ")
+		}
+		line := style.Render(mark + truncate(s.Name, maxInt(w-6, 4)))
+		line = fitTwo(line, m.styles.Dimmed.Render(itoa(s.Count)), w)
+		out = append(out, truncateWidth(line, w))
+	}
+	return out
+}
+
+func (m Model) libraryNamesColumn(w, rows int) []string {
+	if m.lib.level == libSections || len(m.lib.names) == 0 {
+		return []string{
+			m.styles.Dimmed.Render("sin nada indexado"),
+			m.styles.Dimmed.Render("ctrl+s escanear"),
+		}
+	}
+	focused := m.lib.level == libNames
+	start, end := 0, minInt(len(m.lib.names), rows)
+	if focused {
+		start, end = window(m.lib.cursor, len(m.lib.names), rows)
+	}
+	out := make([]string, 0, end-start)
+	for i := start; i < end; i++ {
+		mark := "  "
+		style := m.styles.Item
+		if focused && i == m.lib.cursor {
+			mark = m.styles.CursorMark.Render("▸ ")
+			style = m.styles.Selected
+		}
+		out = append(out, truncateWidth(style.Render(mark+truncate(m.lib.names[i], maxInt(w-2, 4))), w))
+	}
+	return out
+}
+
+func (m Model) libraryTracksColumn(w, rows int) []string {
+	if m.lib.level != libTracks {
+		return []string{m.styles.Dimmed.Render("elegí una sección · enter")}
+	}
+	if len(m.lib.items) == 0 {
+		return []string{m.styles.Dimmed.Render("ctrl+s escanear")}
+	}
+	start, end := window(m.lib.cursor, len(m.lib.items), rows)
+	out := make([]string, 0, end-start)
+	for i := start; i < end; i++ {
+		song := m.lib.items[i]
+		mark := "  "
+		style := m.styles.Item
+		if i == m.lib.cursor {
+			mark = m.styles.CursorMark.Render("▸ ")
+			style = m.styles.Selected
+		}
+		meta := truncate(libraryTrackMeta(song), maxInt(w/2, 4))
+		titleW := w - lipgloss.Width(mark) - lipgloss.Width(meta) - 2
+		if titleW < 8 {
+			titleW = 8
+		}
+		line := style.Render(mark + truncate(song.DisplayTitle(), titleW))
+		if meta != "" {
+			line = fitTwo(line, m.styles.Source.Render(meta), w)
+		}
+		out = append(out, truncateWidth(line, w))
+	}
+	return out
+}
+
+// libraryTrackMeta is the right column of a track: album and duration.
+func libraryTrackMeta(song models.Song) string {
+	meta := song.Album
+	if song.Duration > 0 {
+		d := utils.FormatDuration(song.Duration)
+		if meta != "" {
+			meta += " · " + d
+		} else {
+			meta = d
+		}
+	}
+	return meta
+}
+
+// renderLibrarySingle is the narrow fallback: one drill-down pane, no columns.
+func (m Model) renderLibrarySingle(w, h int) string {
 	var b strings.Builder
 	b.WriteString(m.styles.PanelTitle.Render(" " + m.libraryTitle()))
 	b.WriteString("\n")
-	if m.lib.status != "" {
-		b.WriteString(m.styles.Dimmed.Render(" " + m.lib.status))
+	if status := m.libraryStatusLine(); status != "" {
+		b.WriteString(m.styles.Dimmed.Render(" " + status))
 		b.WriteString("\n")
 	}
 
 	switch m.lib.level {
 	case libSections:
 		if len(m.lib.sections) == 0 {
-			b.WriteString(m.styles.Dimmed.Render(" nothing indexed yet — press ctrl+s to scan"))
+			b.WriteString(m.styles.Dimmed.Render(" sin nada indexado · ctrl+s escanear"))
 			return b.String()
 		}
 		for i, s := range m.lib.sections {
@@ -183,7 +346,7 @@ func (m Model) renderLibraryPanel(w, h int) string {
 
 	case libNames:
 		if len(m.lib.names) == 0 {
-			b.WriteString(m.styles.Dimmed.Render(" nothing here"))
+			b.WriteString(m.styles.Dimmed.Render(" sin nada indexado · ctrl+s escanear"))
 			return b.String()
 		}
 		start, end := window(m.lib.cursor, len(m.lib.names), h-2)
@@ -203,7 +366,7 @@ func (m Model) renderLibraryPanel(w, h int) string {
 
 	// tracks
 	if len(m.lib.items) == 0 {
-		b.WriteString(m.styles.Dimmed.Render(" nothing here"))
+		b.WriteString(m.styles.Dimmed.Render(" ctrl+s escanear"))
 		return b.String()
 	}
 	start, end := window(m.lib.cursor, len(m.lib.items), h-2)

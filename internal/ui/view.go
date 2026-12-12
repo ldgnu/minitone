@@ -78,7 +78,15 @@ func (m Model) View() string {
 	// Final safety net: whatever the individual renderers produced, no line may
 	// exceed the terminal width and no more lines than the terminal has may be
 	// emitted. A narrow window must never wrap and destroy the layout.
-	return clipBlock(lipgloss.JoinVertical(lipgloss.Left, parts...), w, h)
+	screen := clipBlock(lipgloss.JoinVertical(lipgloss.Left, parts...), w, h)
+
+	// Help is a modal over the content, not another body: at 78x22 it covers
+	// the filter and the list while the header, the player and the footer stay
+	// visible. Small terminals keep the in-body scrollable help instead.
+	if m.panel == PanelHelp && !m.compact() {
+		return m.overlayHelp(screen, w, h)
+	}
+	return screen
 }
 
 // padBlock trims a rendered zone to exactly h lines, padding with empty lines
@@ -249,17 +257,11 @@ func (m Model) renderSearch() string {
 		style = m.styles.SearchBoxDim
 	}
 
-	// Right side: live state of the search itself.
-	right := ""
-	switch {
-	case m.search.running && len(m.search.pendingSources()) > 0:
-		right = fmt.Sprintf("%s %d source%s", m.spinner(), len(m.search.pendingSources()), plural(len(m.search.pendingSources())))
-	case m.search.total() > 0:
-		right = fmt.Sprintf("%d result%s", m.search.total(), plural(m.search.total()))
-	}
-	if right != "" {
-		left := style.Render(line)
-		return fitTwo(left, m.styles.Dimmed.Render(right), m.width)
+	// Right side: what is actually visible (search totals, the local "N de M"
+	// filter count, or the Apple shelf size). The counter is clipped as a
+	// whole by fitTwo, which shortens the query instead of the number.
+	if right := m.searchCounter(); right != "" {
+		return fitTwo(style.Render(line), right, m.width)
 	}
 	return style.Width(m.width).Render(line)
 }
@@ -528,19 +530,38 @@ func (m Model) renderHints() string {
 		return m.renderNotice()
 	}
 	hints := m.hintsFor()
-	if len(hints) == 0 {
-		return m.styles.Dimmed.Width(m.width).Render(" " + strings.Join(
-			[]string{"/term  /youtube term  /radio term  /local term"}, "  "))
-	}
 	if max := maxHints(m.width); len(hints) > max {
 		hints = hints[:max]
 	}
-	parts := make([]string, 0, len(hints))
+
+	// Hints are whole units: a hint either fits or is dropped. Cutting one in
+	// half ("esc sali") is worse than showing one fewer, because the footer is
+	// the only place the keys are explained.
+	sep := m.styles.Dimmed.Render(" · ")
+	line := " "
+	used := 1
+	count := 0
 	for _, h := range hints {
-		parts = append(parts, m.styles.HintKey.Render(h.key)+" "+m.styles.HintText.Render(h.label))
+		part := m.styles.HintKey.Render(h.key) + " " + m.styles.HintText.Render(h.label)
+		need := lipgloss.Width(part)
+		if count > 0 {
+			need += 3 // " · "
+		}
+		if used+need > m.width {
+			break
+		}
+		if count > 0 {
+			line += sep
+			used += 3
+		}
+		line += part
+		used += lipgloss.Width(part)
+		count++
 	}
-	line := " " + strings.Join(parts, m.styles.Dimmed.Render(" · "))
-	return m.styles.Dimmed.Width(m.width).Render(truncateWidth(line, m.width))
+	if count == 0 {
+		return m.styles.Dimmed.Width(m.width).Render("")
+	}
+	return m.styles.Dimmed.Width(m.width).Render(line)
 }
 
 // maxHints is how many hints fit at a given width: fewer cells, fewer hints.
