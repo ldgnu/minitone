@@ -325,6 +325,14 @@ func (m Model) hintsFor() []hint {
 			{k.Esc.key, "volver"},
 		}
 	}
+	if m.grid && m.tabIsCatalog() && m.apple.open == nil {
+		return []hint{
+			{"j/k", "mover"},
+			{k.Enter.key, "abrir"},
+			{"v", "filas"},
+			{k.HelpKey.key, "ayuda"},
+		}
+	}
 	return []hint{
 		{"j/k", "mover"},
 		{k.Album.key, "disco"},
@@ -425,6 +433,7 @@ func (m Model) helpRows() []helpRow {
 		{k.Tab.key + " / shift+tab", "siguiente / anterior"},
 		{"↑ ↓ j k", "mover en la lista"},
 		{k.Enter.key, "abrir un disco o playlist · reproducir un tema"},
+		{"v", "grilla de carátulas (catálogo)"},
 		{k.Album.key, "ir al disco del tema"},
 		{k.Artist.key, "ir al artista del tema"},
 

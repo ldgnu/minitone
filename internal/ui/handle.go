@@ -400,6 +400,12 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 	case "x", "c":
 		return m, m.togglePause()
 	case "v":
+		// In the catalogue shelves v is the covers/rows toggle; everywhere else
+		// it keeps the original stop action.
+		if m.tabIsCatalog() && m.apple.open == nil {
+			m.grid = !m.grid
+			return m, nil
+		}
 		m.stop()
 		return m, nil
 	case "/":

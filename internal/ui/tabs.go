@@ -74,6 +74,14 @@ var tabs = [tabCount]tabSpec{
 	tabHistory:   {label: "Hist", digit: "0"},
 }
 
+// tabIsCatalog reports whether a tab is one of the three shelves that can be
+// browsed as cover cards.
+func tabIsCatalog(t tab) bool {
+	return t == tabAlbums || t == tabPlaylists || t == tabArtists
+}
+
+func (m Model) tabIsCatalog() bool { return tabIsCatalog(m.tab) }
+
 // isApple reports whether the active tab needs the catalogue.
 func (m Model) tabIsApple() bool {
 	return tabs[m.tab].apple != nil
@@ -203,6 +211,9 @@ func (m *Model) switchTab(to tab) tea.Cmd {
 	}
 	m.tab = to
 	m.tabPos = 0
+	if !tabIsCatalog(to) {
+		m.grid = false
+	}
 	m.apple.open = nil
 	m.apple.tracks = nil
 	m.notice = notice{}
@@ -345,6 +356,9 @@ func (m Model) renderTabContent(w, h int) string {
 	}
 	if m.tab == tabQueue {
 		return m.renderQueueBody(w, h)
+	}
+	if m.grid && m.tabIsCatalog() && m.apple.open == nil {
+		return m.renderCoverGrid(w, h)
 	}
 	header := ""
 	if m.apple.open != nil {

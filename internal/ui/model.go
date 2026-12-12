@@ -219,6 +219,9 @@ type Model struct {
 	tab       tab
 	tabPos    int
 	bigPlayer bool
+	// grid switches the catalogue shelves (Albums/Playlists/Artists) from rows
+	// to cover cards. It is reset when leaving those tabs.
+	grid bool
 	// playerSized records the first WindowSizeMsg: the startup default is
 	// decided once, against the real terminal.
 	playerSized bool
