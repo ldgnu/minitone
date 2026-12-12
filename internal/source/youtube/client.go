@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -152,14 +153,29 @@ func (c *Client) searchFallback(ctx context.Context, query string, limit int) ([
 	return songs, nil
 }
 
+// MediaInfo is what yt-dlp tells us about the chosen stream: its URL and the
+// quality the player bar can show.
+type MediaInfo struct {
+	Title   string
+	URL     string
+	Format  string
+	Bitrate int
+}
+
 // Resolve returns title and direct stream URL for a YouTube page URL.
 func (c *Client) Resolve(url string) (string, string, error) {
 	return c.ResolveContext(context.Background(), url)
 }
 
 func (c *Client) ResolveContext(ctx context.Context, url string) (string, string, error) {
+	info, err := c.ResolveInfoContext(ctx, url)
+	return info.Title, info.URL, err
+}
+
+// ResolveInfoContext is ResolveContext plus the codec and bitrate yt-dlp chose.
+func (c *Client) ResolveInfoContext(ctx context.Context, url string) (MediaInfo, error) {
 	if !YtDlpAvailable() {
-		return "", "", fmt.Errorf("yt-dlp not found in PATH (install it to play from YouTube)")
+		return MediaInfo{}, fmt.Errorf("yt-dlp not found in PATH (install it to play from YouTube)")
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
@@ -169,19 +185,56 @@ func (c *Client) ResolveContext(ctx context.Context, url string) (string, string
 		"-f", "bestaudio/best",
 		"--print", "%(title)s",
 		"--print", "%(url)s",
+		"--print", "%(acodec)s",
+		"--print", "%(abr)s",
 		"--no-warnings",
 		"--no-playlist",
 		url,
 	)
 	out, err := cmd.Output()
 	if err != nil {
-		return "", "", fmt.Errorf("yt-dlp resolve: %w", err)
+		return MediaInfo{}, fmt.Errorf("yt-dlp resolve: %w", err)
 	}
-	lines := strings.SplitN(strings.TrimSpace(string(out)), "\n", 2)
+	return parseResolveOutput(string(out))
+}
+
+// parseResolveOutput reads the four --print lines. Kept pure so the quality
+// mapping can be tested without yt-dlp or the network.
+func parseResolveOutput(raw string) (MediaInfo, error) {
+	lines := strings.Split(strings.ReplaceAll(strings.TrimRight(raw, "\n"), "\r", ""), "\n")
 	if len(lines) < 2 || strings.TrimSpace(lines[1]) == "" {
-		return "", "", fmt.Errorf("no stream found for %s", url)
+		return MediaInfo{}, fmt.Errorf("no stream found for %s", strings.TrimSpace(raw))
 	}
-	return strings.TrimSpace(lines[0]), strings.TrimSpace(lines[1]), nil
+	info := MediaInfo{Title: strings.TrimSpace(lines[0]), URL: strings.TrimSpace(lines[1])}
+	if len(lines) > 2 {
+		info.Format = normalizeCodec(lines[2])
+	}
+	if len(lines) > 3 {
+		if abr, err := strconv.ParseFloat(strings.TrimSpace(lines[3]), 64); err == nil && abr > 0 {
+			info.Bitrate = int(abr + 0.5)
+		}
+	}
+	return info, nil
+}
+
+func normalizeCodec(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	switch {
+	case s == "":
+		return ""
+	case strings.HasPrefix(s, "mp4a"):
+		return "aac"
+	case strings.Contains(s, "opus"):
+		return "opus"
+	case strings.Contains(s, "vorbis"):
+		return "vorbis"
+	case strings.HasPrefix(s, "mp3"):
+		return "mp3"
+	case strings.Contains(s, "flac"):
+		return "flac"
+	default:
+		return s
+	}
 }
 
 func (c *Client) ResolveSong(song models.Song) (string, error) {
@@ -189,15 +242,21 @@ func (c *Client) ResolveSong(song models.Song) (string, error) {
 }
 
 func (c *Client) ResolveSongContext(ctx context.Context, song models.Song) (string, error) {
+	info, err := c.ResolveSongInfoContext(ctx, song)
+	return info.URL, err
+}
+
+// ResolveSongInfoContext resolves a search result and keeps the chosen codec
+// and bitrate, for the player bar.
+func (c *Client) ResolveSongInfoContext(ctx context.Context, song models.Song) (MediaInfo, error) {
 	url := song.URL
 	if url == "" {
 		if song.SourceID == "" {
-			return "", fmt.Errorf("no youtube id")
+			return MediaInfo{}, fmt.Errorf("no youtube id")
 		}
 		url = "https://www.youtube.com/watch?v=" + song.SourceID
 	}
-	_, streamURL, err := c.ResolveContext(ctx, url)
-	return streamURL, err
+	return c.ResolveInfoContext(ctx, url)
 }
 
 // ytThumbnail returns the standard YouTube thumbnail URL for a video id.

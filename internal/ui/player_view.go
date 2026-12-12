@@ -259,8 +259,8 @@ func (m Model) playerInfoLines(w int, status playStatus) []string {
 	if src := sourceLabel(m.currentSong().Source); src != "" {
 		meta = append(meta, src)
 	}
-	if status.Bitrate > 0 {
-		meta = append(meta, itoa(status.Bitrate)+"k")
+	if q := qualityString(m.currentSong()); q != "" {
+		meta = append(meta, q)
 	}
 	if m.favs != nil && m.currentSong().Title != "" && m.favs.Contains(m.currentSong()) {
 		meta = append(meta, "★")

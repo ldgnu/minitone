@@ -356,7 +356,6 @@ func (m Model) resolveAndPlay(song models.Song) tea.Cmd {
 		}
 
 		var streamURL string
-		var err error
 
 		switch song.Source {
 		case models.SourceApple:
@@ -371,10 +370,13 @@ func (m Model) resolveAndPlay(song models.Song) tea.Cmd {
 			if yt == nil {
 				return playErrMsg{err: fmt.Errorf("YouTube client unavailable"), token: token}
 			}
-			streamURL, err = yt.ResolveSongContext(ctx, song)
+			info, err := yt.ResolveSongInfoContext(ctx, song)
 			if err != nil {
 				return playErrMsg{err: fmt.Errorf("YouTube: %w", err), token: token}
 			}
+			streamURL = info.URL
+			song.Format = info.Format
+			song.Bitrate = info.Bitrate
 		case models.SourceRadio:
 			streamURL = song.URL
 		case models.SourceNavidrome:

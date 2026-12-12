@@ -74,6 +74,7 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		return models.Song{
 			ID: "yt:" + title, Source: models.SourceYouTube, SourceID: "abc",
 			Title: title, Artist: artist, Duration: dur, Bitrate: bit,
+			Format:    "opus",
 			Thumbnail: "https://i.ytimg.com/vi/abc/hqdefault.jpg",
 		}
 	}

@@ -428,21 +428,53 @@ func (m Model) playerIdleHint(w int) string {
 	return m.styles.Dimmed.Width(w).Render(truncateWidth(" "+hint, w))
 }
 
+// qualityString is the codec and bitrate the source told us about, in the
+// player bar's compact form: "opus 130k", "aac 256k", "flac".
+func qualityString(song models.Song) string {
+	parts := make([]string, 0, 2)
+	if song.Format != "" {
+		parts = append(parts, song.Format)
+	}
+	if song.Bitrate > 0 {
+		parts = append(parts, itoa(song.Bitrate)+"k")
+	}
+	return strings.Join(parts, " ")
+}
+
+// qualityMeta is source plus quality for contexts wide enough to name both.
+func (m Model) qualityMeta() string {
+	song := m.currentSong()
+	src := sourceLabel(song.Source)
+	q := qualityString(song)
+	switch {
+	case src != "" && q != "":
+		return src + " · " + q
+	case src != "":
+		return src
+	default:
+		return q
+	}
+}
+
 // playerMeta is the status strip: volume, shuffle, repeat, queue and the
-// source. Two spaces separate the fields so a dense row still scans.
+// source plus quality. Two spaces separate the fields so a dense row still scans.
 func (m Model) playerMeta() string {
 	parts := m.playerMetaParts()
-	if src := sourceLabel(m.currentSong().Source); src != "" {
-		parts = append(parts, src)
+	if q := m.qualityMeta(); q != "" {
+		parts = append(parts, q)
 	}
 	return strings.Join(parts, "  ")
 }
 
 // compactMeta is the compact status strip. The source is never shown at this
-// width; the modes and then the queue are dropped, in that order, until the
-// progress bar still has room. Volume and its percentage always stay.
+// width, only the codec/bitrate; the modes, the queue and finally the quality
+// are dropped until the progress bar still has room. Volume and its percentage
+// always stay.
 func (m Model) compactMeta(w int) string {
 	parts := m.playerMetaParts()
+	if q := qualityString(m.currentSong()); q != "" {
+		parts = append(parts, q)
+	}
 	for len(parts) > 1 && w-lipgloss.Width(strings.Join(parts, "  "))-3 < 8 {
 		parts = append(parts[:1], parts[2:]...)
 	}

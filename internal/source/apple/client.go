@@ -386,7 +386,11 @@ func toSong(t appleeng.Track) models.Song {
 		Album:      t.Album,
 		Duration:   int(t.Duration.Seconds()),
 		TrackCount: t.TrackCount,
-		Thumbnail:  t.Art,
+		// Apple's MusicKit stream is AAC and Widevine caps it at 256 kbps; the
+		// catalogue does not carry a per-track bitrate we can read.
+		Format:    "aac",
+		Bitrate:   256,
+		Thumbnail: t.Art,
 	}
 }
 

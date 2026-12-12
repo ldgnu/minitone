@@ -49,7 +49,7 @@ func TestPlayerBarShowsEverything(t *testing.T) {
 	m := screenshotModel("playing", 100, 26, "terminal")
 	m.bigPlayer = false
 	out := m.View()
-	for _, want := range []string{"Midnight City", "M83", "1:42", "4:04", "%", "queue"} {
+	for _, want := range []string{"Midnight City", "M83", "1:42", "4:04", "%", "queue", "opus 320k"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("player bar missing %q:\n%s", want, out)
 		}

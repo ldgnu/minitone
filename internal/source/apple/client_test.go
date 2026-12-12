@@ -242,3 +242,10 @@ func TestCollectionPassesLibraryPlaylistID(t *testing.T) {
 		t.Fatalf("tracks = %+v", tracks)
 	}
 }
+
+func TestAppleSongQualityIsConstant(t *testing.T) {
+	s := toSong(appleeng.Track{ID: "x", Kind: "song", Title: "T"})
+	if s.Format != "aac" || s.Bitrate != 256 {
+		t.Fatalf("quality = %q/%d, want aac/256", s.Format, s.Bitrate)
+	}
+}
