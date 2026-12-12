@@ -106,6 +106,12 @@ type Client struct {
 	lib   songCache
 	picks songCache
 
+	// first is closed by the first successful poll. Snapshot readers that
+	// cannot act on a zero value (the --apple-login check) wait on it instead
+	// of racing the poller's first tick.
+	first     chan struct{}
+	firstOnce sync.Once
+
 	// endMu guards the one-shot end-of-track latch. Only the poller writes it,
 	// but OnEnded can be installed from any goroutine at any time.
 	endMu   sync.Mutex
@@ -125,7 +131,7 @@ func New(profileDir string, status func(string)) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{eng: eng, stop: make(chan struct{})}
+	c := &Client{eng: eng, stop: make(chan struct{}), first: make(chan struct{})}
 	c.poller.Add(1)
 	go c.poll()
 	return c, nil
@@ -150,6 +156,29 @@ func (c *Client) Snapshot() Snapshot {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.snap
+}
+
+// WaitFirst blocks until the poller has published its first snapshot and
+// reports whether one arrived before the client closed or ctx was done. A
+// caller that cannot tell the initial zero value apart from a real "signed
+// out" answer must wait here first: the poller only writes on its first tick,
+// which lands a whole pollEvery after New returns.
+func (c *Client) WaitFirst(ctx context.Context) bool {
+	// Prefer an already-arrived snapshot: the two channels can become ready
+	// together, and select would otherwise pick at random between them.
+	select {
+	case <-c.first:
+		return true
+	default:
+	}
+	select {
+	case <-c.first:
+		return true
+	case <-c.stop:
+		return false
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // SearchContext looks the term up in the full Apple Music catalogue.
@@ -426,6 +455,7 @@ func (c *Client) store(st appleeng.State) {
 	c.mu.Lock()
 	c.snap = snap
 	c.mu.Unlock()
+	c.firstOnce.Do(func() { close(c.first) })
 }
 
 // armEnded clears the latch, allowing the current track to report its end once.

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ldgnu/minitone/internal/app"
 	"github.com/ldgnu/minitone/internal/config"
@@ -40,8 +42,15 @@ func main() {
 				fmt.Fprintf(os.Stderr, "minitone: apple music: %v\n", err)
 				os.Exit(1)
 			}
+			// The poller publishes its first snapshot one tick after New returns,
+			// so reading Snapshot right away sees the zero value and would call a
+			// perfectly valid session broken. Wait for that tick, bounded: the
+			// browser may never answer, and this flag is not allowed to hang.
+			wctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			first := c.WaitFirst(wctx)
+			cancel()
 			st := c.Snapshot()
-			if !st.Authed {
+			if !first || !st.Authed {
 				fmt.Fprintln(os.Stderr, "minitone: the session did not stick — run it again")
 				c.Close()
 				os.Exit(1)

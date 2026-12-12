@@ -267,6 +267,12 @@ const mkReady = `typeof MusicKit !== 'undefined' && !!MusicKit.getInstance()`
 const mkAuthorized = mkReady + ` && MusicKit.getInstance().isAuthorized === true`
 const mkSignedOut = mkReady + ` && MusicKit.getInstance().isAuthorized !== true`
 
+// authGrace is how long a stored session gets to re-authorize after the page
+// loads. Loading the page and authorizing are separate moments and the gap is
+// visible on every start, so a single look would open a login window — and say
+// "login required" — for a session that was never missing.
+const authGrace = 8 * time.Second
+
 // Connect launches the mostly-offscreen browser using dir as the Chromium
 // profile, and, if the session is missing, walks the user through a visible
 // login window. status receives progress messages.
@@ -295,9 +301,10 @@ func Connect(dir string, status func(string)) (*Engine, error) {
 		closeAll(cancels)
 		return nil, err
 	}
-	var authed bool
-	_ = chromedp.Run(ctx, chromedp.Evaluate(mkAuthorized, &authed))
-	if !authed {
+	// MusicKit authorizes a moment after the page loads, so a stored session
+	// needs a grace period before it is fair to ask the user to sign in. Only
+	// if it stays signed out for that whole window does the login flow run.
+	if err := poll(ctx, mkAuthorized, authGrace, "stored session"); err != nil {
 		closeAll(cancels)
 		status("login required — sign in to Apple Music in the browser window")
 		vctx, vcancels, err := open(dir, true)
