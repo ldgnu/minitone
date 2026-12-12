@@ -402,12 +402,13 @@ func (m Model) renderPlayingHeroText(w, h int) string {
 		lines = append(lines, "")
 	}
 
-	meta := sourceLabel(song.Source)
-	if st.Bitrate > 0 {
-		meta += " · " + itoa(st.Bitrate) + "k"
-	}
+	meta := m.qualityMeta()
 	if m.favs != nil && song.Title != "" && m.favs.Contains(song) {
-		meta += " · ★"
+		if meta != "" {
+			meta += " · ★"
+		} else {
+			meta = "★"
+		}
 	}
 
 	lines = append(lines,

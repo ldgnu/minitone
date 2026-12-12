@@ -401,8 +401,8 @@ func (m Model) panelHints() []hint {
 		}
 	case PanelEQ:
 		return []hint{
-			{"←→", "banda"},
-			{"↑↓", "dB"},
+			{"←→", "dB"},
+			{"↑↓", "banda"},
 			{"p", "preset"},
 			{k.Enter.key, "guardar"},
 			{k.Esc.key, "cerrar"},

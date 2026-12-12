@@ -43,8 +43,8 @@ func TestEQPanelSaves(t *testing.T) {
 		t.Fatalf("p preset = %q, want rock", m.eqDraft.Preset)
 	}
 
-	m = press(t, m, "right") // 32 Hz
-	m = press(t, m, "up")    // +1 dB -> custom
+	m = press(t, m, "down") // select 32 Hz
+	m = press(t, m, "left") // +1 dB -> custom
 	if m.eqDraft.Preset != "custom" {
 		t.Fatalf("manual change preset = %q, want custom", m.eqDraft.Preset)
 	}
@@ -60,6 +60,50 @@ func TestEQPanelSaves(t *testing.T) {
 	m = press(t, m, "esc")
 	if m.panel != PanelNone {
 		t.Fatalf("esc left panel %v", m.panel)
+	}
+}
+
+// The horizontal arrows change the gain; the vertical ones move the cursor.
+func TestEQPanelArrowRoles(t *testing.T) {
+	m := New(Deps{Player: newTestPlayer(), Theme: "terminal", EQ: eq.Normalize("flat", nil, 0)})
+	m.width, m.height = 100, 28
+	m.focus = FocusList
+	m = press(t, m, "ctrl+e")
+
+	m = press(t, m, "right") // preamp down, cursor stays
+	if m.eqCursor != 0 || m.eqDraft.Preamp != -1 || m.eqDraft.Gains[0] != 0 {
+		t.Fatalf("right: cursor %d preamp %d gain %d", m.eqCursor, m.eqDraft.Preamp, m.eqDraft.Gains[0])
+	}
+	m = press(t, m, "down") // select 32 Hz, gain stays
+	if m.eqCursor != 1 || m.eqDraft.Gains[0] != 0 {
+		t.Fatalf("down: cursor %d gain %d", m.eqCursor, m.eqDraft.Gains[0])
+	}
+	m = press(t, m, "left") // +1 dB, custom
+	if m.eqDraft.Gains[0] != 1 || m.eqDraft.Preset != "custom" {
+		t.Fatalf("left: gain %d preset %q", m.eqDraft.Gains[0], m.eqDraft.Preset)
+	}
+	m = press(t, m, "up") // back to preamp, gain unchanged
+	if m.eqCursor != 0 || m.eqDraft.Gains[0] != 1 {
+		t.Fatalf("up: cursor %d gain %d", m.eqCursor, m.eqDraft.Gains[0])
+	}
+}
+
+func TestEQPanelFooters(t *testing.T) {
+	out := Screenshot("eq", 100, 28, "terminal")
+	lines := strings.Split(out, "\n")
+	footer := lines[len(lines)-1]
+	want := "←→ dB · ↑↓ banda · p preset · " + "enter guardar · esc cerrar"
+	if !strings.Contains(footer, want) {
+		t.Fatalf("panel footer = %q, want %q", footer, want)
+	}
+}
+
+// The text hero must use the same source · codec · bitrate string as the big
+// player, not just the bitrate.
+func TestHeroTextUsesQuality(t *testing.T) {
+	hero := Screenshot("welcome-playing", 80, 24, "terminal")
+	if !strings.Contains(hero, "youtube · opus 320k") {
+		t.Fatalf("hero quality = missing codec:\n%s", hero)
 	}
 }
 

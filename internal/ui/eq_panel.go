@@ -93,17 +93,17 @@ func (m Model) handleEQPanelKey(key string) (tea.Model, tea.Cmd) {
 	k := m.keys
 	switch key {
 	case "left", "h":
+		m.adjustEQ(1)
+	case "right", "l":
+		m.adjustEQ(-1)
+	case "up", "k":
 		if m.eqCursor > 0 {
 			m.eqCursor--
 		}
-	case "right", "l":
+	case "down", "j":
 		if m.eqCursor < eq.BandCount {
 			m.eqCursor++
 		}
-	case "up", "k":
-		m.adjustEQ(1)
-	case "down", "j":
-		m.adjustEQ(-1)
 	case "p":
 		p := eq.Next(m.eqDraft.Preset)
 		m.eqDraft.Preset = p.Name

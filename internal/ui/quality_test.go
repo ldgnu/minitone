@@ -42,7 +42,9 @@ func TestCompactQualityDropsWhole(t *testing.T) {
 			t.Fatalf("line %d overflows: %q", i+1, line)
 		}
 	}
-	if strings.Contains(out, "averylongcodecname") {
-		t.Fatalf("the oversized quality was cut instead of dropped:\n%s", out)
+	lines := strings.Split(out, "\n")
+	player := lines[len(lines)-3] + "\n" + lines[len(lines)-2]
+	if strings.Contains(player, "averylongcodecname") {
+		t.Fatalf("the oversized quality was cut instead of dropped: %q", player)
 	}
 }
