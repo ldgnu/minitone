@@ -293,31 +293,84 @@ func (m Model) renderSearch() string {
 
 // ── player (always visible) ─────────────────────────────────────────────────
 
-// renderPlayer draws the persistent bottom player: song, artist, state,
-// position, duration, progress, volume, shuffle, repeat and queue size.
+// renderPlayer draws the persistent bottom bar. It is a fixed grid: three rows
+// (two on a compact terminal) in every state, so starting or stopping playback
+// never reflows the list above.
+//
+//	P1  ▶ ★ Midnight City — M83                          1:42 / 4:04
+//	P2  ███████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+//	P3  vol ▮▮▮▮▮▯▯▯ 72%  ⇄  ↻1  queue 12  youtube
+//
+// With nothing playing P1 says so and P3 teaches the first move; P2 is still
+// the (empty) progress track, because a hole would read as a missing row.
 func (m Model) renderPlayer(height int) string {
 	if m.bigPlayer {
 		return m.renderPlayerPanel(m.width, height)
 	}
+	w := m.width
+	if height <= 0 {
+		return ""
+	}
+
 	var status player.Status
 	if m.player != nil {
 		status = m.player.Status()
 	}
+	video := m.player != nil && m.player.VideoPlaying()
+	idle := !video && status.Song.Empty()
 
-	if m.player != nil && m.player.VideoPlaying() {
+	// P1: state, title and clock on a single line. The title is clipped last,
+	// so the clock never gets pushed out of the bar.
+	first := ""
+	switch {
+	case video:
 		title := m.player.VideoTitle()
 		if title == "" {
 			title = "video"
 		}
-		return m.styles.PlayerBox.Width(m.width).Render(
-			fitTwo(" 🎬 "+title, "video mode", m.width))
+		first = fitTwo(" 🎬 "+title, m.styles.Dimmed.Render("video mode"), w)
+	case idle:
+		first = m.styles.Dimmed.Render(truncate(" ■ nothing playing", w))
+	default:
+		first = m.playerTitleLine(w, status)
 	}
 
-	if status.Song.Empty() {
-		return m.styles.PlayerBox.Width(m.width).Render(
-			m.styles.Dimmed.Render(" ■ nothing playing"))
+	if height == 1 {
+		return first
 	}
 
+	if height == 2 {
+		// Compact: the progress bar shares the second row with the essentials.
+		second := ""
+		switch {
+		case video:
+			second = m.styles.Dimmed.Width(w).Render(truncateWidth(" "+m.compactMeta(w), w))
+		case idle:
+			second = m.playerIdleHint(w)
+		default:
+			second = m.playerCompactLine(w, status)
+		}
+		return first + "\n" + second
+	}
+
+	// P2 is the transport, P3 the status strip. A silent third row would let
+	// the body drift up and down whenever playback starts; never allow it.
+	second := ""
+	if !video {
+		second = m.playerProgressLine(w, status)
+	}
+	third := m.playerMetaLine(w)
+	if idle {
+		third = m.playerIdleHint(w)
+	} else if video {
+		third = m.styles.Dimmed.Width(w).Render(truncateWidth(" "+m.playerMeta(), w))
+	}
+	return first + "\n" + second + "\n" + third
+}
+
+// playerTitleLine is P1 while something is playing: state glyph, favourite
+// star, title and artist on the left; position and duration on the right.
+func (m Model) playerTitleLine(w int, status player.Status) string {
 	song := m.currentSong()
 	title := song.DisplayTitle()
 	if title == "" {
@@ -333,75 +386,109 @@ func (m Model) renderPlayer(height int) string {
 		star = "★ "
 	}
 
-	// Line 1: state · title — artist ................ position / duration
-	pos := ""
-	switch {
-	case status.Duration > 0:
-		pos = fmt.Sprintf("%s / %s",
+	right := "live"
+	if status.Duration > 0 {
+		right = fmt.Sprintf("%s / %s",
 			utils.FormatDuration(int(status.Elapsed)),
 			utils.FormatDuration(int(status.Duration)))
-	default:
-		pos = "live"
 	}
 
-	left := fmt.Sprintf(" %s %s%s", status.State.Icon(), star, title)
+	// One line, always: the state glyph and the star are fixed, the title owns
+	// what the clock leaves, and the artist only gets the remainder.
+	mark := m.styles.ProgressFilled.Render(" " + status.State.Icon() + " ")
+	if star != "" {
+		mark += m.styles.ProgressKnob.Render(star)
+	}
+	room := w - lipgloss.Width(right) - 2 - lipgloss.Width(mark)
+	if room < 0 {
+		room = 0
+	}
+	titleText := truncate(title, room)
+	left := mark + m.styles.Player.Render(titleText)
+
 	if artist != "" {
-		left += " — " + artist
-	}
-	right := pos
-
-	line1 := fitTwo(m.styles.Player.Render(truncate(left, m.width-lipgloss.Width(right)-2)),
-		m.styles.Dimmed.Render(right), m.width)
-
-	if height <= 2 {
-		// Compact: progress plus the essentials on one line.
-		barW := m.width - lipgloss.Width(m.playerMeta()) - 3
-		if barW < 8 {
-			barW = 8
+		rest := room - lipgloss.Width(titleText) - 3 // " — "
+		if rest > 0 {
+			left += m.styles.Dimmed.Render(" — " + truncate(artist, rest))
 		}
-		ratio := 0.0
-		if status.Duration > 0 {
-			ratio = status.Elapsed / status.Duration
-		}
-		bar := m.renderProgress(barW, ratio)
-		return m.styles.PlayerBox.Width(m.width).Render(line1 + "\n" + fitTwo(" "+bar, m.playerMeta(), m.width))
 	}
-
-	// Line 2: the progress bar, full width.
-	bar := m.renderProgress(m.width-4, progressRatio(status))
-	line2 := " " + bar
-
-	// Line 3: volume, modes and queue size.
-	line3 := m.playerMeta()
-
-	return m.styles.PlayerBox.Width(m.width).Render(line1 + "\n" + line2 + "\n" + line3)
+	return fitTwo(left, m.styles.Dimmed.Render(right), w)
 }
 
-// playerMeta is the compact status strip: volume, shuffle, repeat, queue.
+// playerProgressLine is P2: one gutted, full-width track. It is drawn at zero
+// too, so an idle bar still reads as a player instead of a blank band.
+func (m Model) playerProgressLine(w int, status player.Status) string {
+	if w < 6 {
+		return ""
+	}
+	return " " + m.renderProgress(w-2, progressRatio(status)) + " "
+}
+
+// playerCompactLine is P2 on a compact terminal: progress plus volume and the
+// essentials on the same row.
+func (m Model) playerCompactLine(w int, status player.Status) string {
+	meta := m.compactMeta(w)
+	barW := w - lipgloss.Width(meta) - 3
+	if barW < 8 {
+		barW = 8
+	}
+	return fitTwo(" "+m.renderProgress(barW, progressRatio(status)),
+		m.styles.Dimmed.Render(meta), w)
+}
+
+// playerMetaLine is P3, padded to the full width so it never leaves a ragged
+// last row.
+func (m Model) playerMetaLine(w int) string {
+	return m.styles.Dimmed.Width(w).Render(truncateWidth(" "+m.playerMeta(), w))
+}
+
+// playerIdleHint fills the idle bar's last row with the first useful action.
+func (m Model) playerIdleHint(w int) string {
+	hint := "escribí para buscar · " + m.keys.HelpKey.key + " ayuda"
+	return m.styles.Dimmed.Width(w).Render(truncateWidth(" "+hint, w))
+}
+
+// playerMeta is the status strip: volume, shuffle, repeat, queue and the
+// source. Two spaces separate the fields so a dense row still scans.
 func (m Model) playerMeta() string {
-	vol := 70
-	if m.player != nil {
-		vol = m.player.Volume()
-	}
-	parts := []string{"vol " + m.renderVolumeBar(8) + " " + itoa(vol) + "%"}
-	if m.queue.Shuffle() {
-		parts = append(parts, "⇄ shuffle")
-	}
-	if m.queue.Repeat() != queue.RepeatOff {
-		label := "↻ " + m.queue.Repeat().String()
-		if m.queue.Repeat() == queue.RepeatOne {
-			label = "↻1"
-		}
-		parts = append(parts, label)
-	}
-	parts = append(parts, "queue "+itoa(m.queue.Len()))
-	if m.compact() {
-		return truncateWidth(strings.Join(parts, " "), m.width)
-	}
+	parts := m.playerMetaParts()
 	if src := sourceLabel(m.currentSong().Source); src != "" {
 		parts = append(parts, src)
 	}
-	return truncateWidth(" "+strings.Join(parts, "  "), m.width)
+	return strings.Join(parts, "  ")
+}
+
+// compactMeta is the compact status strip. The source is never shown at this
+// width; the modes and then the queue are dropped, in that order, until the
+// progress bar still has room. Volume and its percentage always stay.
+func (m Model) compactMeta(w int) string {
+	parts := m.playerMetaParts()
+	for len(parts) > 1 && w-lipgloss.Width(strings.Join(parts, "  "))-3 < 8 {
+		parts = append(parts[:1], parts[2:]...)
+	}
+	return strings.Join(parts, "  ")
+}
+
+// playerMetaParts is the ordered status list, minus the source.
+func (m Model) playerMetaParts() []string {
+	parts := []string{"vol " + m.renderVolumeBar(8) + " " + itoa(m.volume()) + "%"}
+	if m.queue.Shuffle() {
+		parts = append(parts, "⇄")
+	}
+	switch m.queue.Repeat() {
+	case queue.RepeatAll:
+		parts = append(parts, "↻ all")
+	case queue.RepeatOne:
+		parts = append(parts, "↻1")
+	}
+	return append(parts, "queue "+itoa(m.queue.Len()))
+}
+
+func (m Model) volume() int {
+	if m.player != nil {
+		return m.player.Volume()
+	}
+	return 70
 }
 
 func progressRatio(status player.Status) float64 {

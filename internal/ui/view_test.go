@@ -71,6 +71,61 @@ func TestPlayerBarCompactKeepsEssentials(t *testing.T) {
 	}
 }
 
+// The player bar is a fixed grid: three rows at 100x28 (the last three before
+// the footer) and two on a compact terminal, in every state. That is what keeps
+// the body from jumping when playback starts or stops.
+func TestPlayerBarKeepsFixedRows(t *testing.T) {
+	rows := func(t *testing.T, scenario string, w, h int) []string {
+		t.Helper()
+		lines := strings.Split(Screenshot(scenario, w, h, "terminal"), "\n")
+		if len(lines) != h {
+			t.Fatalf("%s %dx%d: rendered %d lines", scenario, w, h, len(lines))
+		}
+		return lines
+	}
+
+	// Playing at 100x28: P1 title + clock, P2 progress, P3 volume/queue/source,
+	// and only the footer below.
+	out := rows(t, "playing", 100, 28)
+	p1, p2, p3 := out[24], out[25], out[26]
+	if !strings.Contains(p1, "Midnight City") || !strings.Contains(p1, "1:42 / 4:04") {
+		t.Fatalf("P1 is not the title line:\n%q", p1)
+	}
+	if strings.Count(strings.Join(out, "\n"), "Midnight City") != 1 {
+		t.Fatalf("the title wrapped onto more than one line:\n%s", strings.Join(out, "\n"))
+	}
+	if !strings.Contains(p2, "█") {
+		t.Fatalf("P2 is not the progress bar: %q", p2)
+	}
+	for _, want := range []string{"%", "queue 4", "youtube"} {
+		if !strings.Contains(p3, want) {
+			t.Fatalf("P3 missing %q: %q", want, p3)
+		}
+	}
+
+	// Idle at 100x28: all three player rows still carry content.
+	out = rows(t, "welcome", 100, 28)
+	if !strings.Contains(out[24], "■ nothing playing") {
+		t.Fatalf("idle P1 lost its state: %q", out[24])
+	}
+	if !strings.Contains(out[26], "escribí para buscar") {
+		t.Fatalf("idle P3 is mute: %q", out[26])
+	}
+
+	// Compact at 64x16: two player rows, and no source column.
+	out = rows(t, "playing", 64, 16)
+	p1, p2 = out[13], out[14]
+	if !strings.Contains(p1, "Midnight City") || !strings.Contains(p1, "1:42") {
+		t.Fatalf("compact P1 is not the title line: %q", p1)
+	}
+	if !strings.Contains(p2, "%") {
+		t.Fatalf("compact P2 lost the volume: %q", p2)
+	}
+	if strings.Contains(strings.Join(out, "\n"), "youtube") {
+		t.Fatalf("compact must drop the source:\n%s", strings.Join(out, "\n"))
+	}
+}
+
 func TestCompactThreshold(t *testing.T) {
 	m := newTestModel(t, 100, 30)
 	if m.compact() {
