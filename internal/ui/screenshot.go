@@ -176,12 +176,26 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		m.search.cursor = 1
 
 	case "searching":
-		m.search.query = "radiohead"
-		m.search.term = "radiohead"
-		m.search.running = true
-		m.search.pending = map[string]bool{
-			search.SourceYouTube: true, search.SourceRadio: true,
+		// Mid-fan-out: Apple still searching, YouTube answered with four and
+		// Radio failed, so the counter shows one symbol per source state.
+		m.sources = []search.Source{
+			{Name: search.SourceApple, Enabled: true},
+			{Name: search.SourceYouTube, Enabled: true},
+			{Name: search.SourceRadio, Enabled: true},
 		}
+		m.search.query = "lofi"
+		m.search.term = "lofi"
+		m.search.running = true
+		m.search.bySource = map[string][]models.Song{
+			search.SourceYouTube: {
+				yt("lofi hip hop radio 📚 - beats to relax/study to", "Lofi Girl", 0, 0),
+				yt("1 A.M Study Music - [lofi hip hop]", "Chillhop Music", 7200, 320),
+				yt("lofi beats vol. 1", "kupla", 3540, 256),
+				yt("sleepy.town (lofi mix)", "marshmallow", 4200, 192),
+			},
+		}
+		m.search.pending = map[string]bool{search.SourceApple: true}
+		m.search.failures = map[string]error{search.SourceRadio: errOffline}
 		m.spinnerFrame = 3
 
 	case "error":

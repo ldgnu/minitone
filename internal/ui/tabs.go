@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/ldgnu/minitone/internal/models"
+	"github.com/ldgnu/minitone/internal/search"
 )
 
 // The shell, after climat: **one pane**.
@@ -285,14 +286,8 @@ func (m Model) searchCounter() string {
 		return m.styles.Error.Render("✕ " + name + " · r reintentar")
 	}
 	if m.search.running {
-		pending := len(m.search.pendingSources())
-		sources := len(m.sources)
-		if sources < pending {
-			sources = pending
-		}
-		if pending > 0 {
-			return m.styles.Dimmed.Render(fmt.Sprintf("%s %d/%d fuentes · %d recibidos",
-				m.spinner(), pending, sources, m.search.total()))
+		if line := m.sourceStatusLine(); line != "" {
+			return line
 		}
 	}
 	if n := m.search.total(); n > 0 {
@@ -301,6 +296,58 @@ func (m Model) searchCounter() string {
 			n, plural(n), groups, plural(groups)))
 	}
 	return ""
+}
+
+// sourceStatusLine is the live per-source state shown on the counter while the
+// fan-out runs: "apple ⋯ · youtube ✓ 4 · radio ✕". It uses only the existing
+// dimmed/error styles, and the canonical source order so the line does not
+// jump around as answers arrive.
+func (m Model) sourceStatusLine() string {
+	names := m.sourceStatusOrder()
+	if len(names) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		alias := sourceAlias(name)
+		switch {
+		case m.search.pending[name]:
+			parts = append(parts, m.styles.Dimmed.Render(alias+" ⋯"))
+		case m.search.failures[name] != nil:
+			parts = append(parts, m.styles.Error.Render(alias+" ✕"))
+		default:
+			n := len(m.search.bySource[name])
+			parts = append(parts, m.styles.Dimmed.Render(fmt.Sprintf("%s ✓ %d", alias, n)))
+		}
+	}
+	return strings.Join(parts, m.styles.Dimmed.Render(" · "))
+}
+
+// sourceStatusOrder lists the sources of the current search in display order.
+func (m Model) sourceStatusOrder() []string {
+	active := m.activeSourceNames()
+	if len(active) == 0 {
+		return nil
+	}
+	want := make(map[string]bool, len(active))
+	for _, name := range active {
+		want[name] = true
+	}
+	out := make([]string, 0, len(active))
+	for _, name := range search.SourceOrder() {
+		if want[name] {
+			out = append(out, name)
+			delete(want, name)
+		}
+	}
+	// A configured source the catalogue does not know still gets a state.
+	for _, name := range active {
+		if want[name] {
+			out = append(out, name)
+			delete(want, name)
+		}
+	}
+	return out
 }
 
 // renderTabBar is the row of tabs. The active one carries the accent; the rest
