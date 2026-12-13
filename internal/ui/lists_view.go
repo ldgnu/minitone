@@ -70,6 +70,57 @@ func (m Model) renderSearchBody(w, h int) string {
 	return b.String()
 }
 
+// renderAppleArtist is the opened artist page: one header with the disc count,
+// then the Temas and Discos sections over a single flat cursor.
+func (m Model) renderAppleArtist(w, h int) string {
+	rows := []string{" " + m.styles.PanelTitle.Render(truncate(m.artistHeader(), maxInt(w-1, 1)))}
+	sections := m.artistSections()
+	flat := 0
+	selected := 0
+	for _, sec := range sections {
+		rows = append(rows, m.searchSectionHeader(sec.name, len(sec.items), w))
+		for _, s := range sec.items {
+			isSel := m.focus == FocusList && flat == m.apple.artistPos
+			rows = append(rows, m.searchRow(s, isSel, w))
+			if isSel {
+				selected = len(rows) - 1
+			}
+			flat++
+		}
+	}
+	if len(sections) == 0 {
+		msg := "sin temas ni discos"
+		if m.apple.artistLoading {
+			msg = "cargando artista…"
+		}
+		rows = append(rows, " "+m.styles.Dimmed.Render(truncate(msg, maxInt(w-1, 1))))
+	}
+
+	if h < 1 {
+		h = 1
+	}
+	start := 0
+	if selected >= h {
+		start = selected - h + 1
+	}
+	if max := len(rows) - h; start > max {
+		start = max
+	}
+	if start < 0 {
+		start = 0
+	}
+	end := start + h
+	if end > len(rows) {
+		end = len(rows)
+	}
+	var b strings.Builder
+	for i := start; i < end; i++ {
+		b.WriteString(truncateWidth(rows[i], w))
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
 // searchSectionHeader is the H2 line of a section: ▸ Discos (2) or ▸ YouTube (4).
 func (m Model) searchSectionHeader(name string, count, w int) string {
 	label := "▸ " + name

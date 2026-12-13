@@ -180,6 +180,53 @@ func (m Model) todoSections() []resultSection {
 	return out
 }
 
+// artistRows is the flat list of an opened artist page: top songs first, then
+// albums. The single cursor walks this slice.
+func (m Model) artistRows() []models.Song {
+	if m.apple.artist == nil {
+		return nil
+	}
+	out := make([]models.Song, 0, len(m.apple.artistPage.Songs)+len(m.apple.artistPage.Albums))
+	out = append(out, m.apple.artistPage.Songs...)
+	out = append(out, m.apple.artistPage.Albums...)
+	return out
+}
+
+func (m Model) artistSections() []resultSection {
+	if m.apple.artist == nil {
+		return nil
+	}
+	out := make([]resultSection, 0, 2)
+	if len(m.apple.artistPage.Songs) > 0 {
+		out = append(out, resultSection{name: "Temas", items: m.apple.artistPage.Songs})
+	}
+	if len(m.apple.artistPage.Albums) > 0 {
+		out = append(out, resultSection{name: "Discos", items: m.apple.artistPage.Albums})
+	}
+	return out
+}
+
+// artistHeader shows the genre when there is one: two artists can share a name
+// and this is the only disambiguation the data gives us.
+func (m Model) artistHeader() string {
+	name := m.apple.artistPage.Name
+	if name == "" && m.apple.artist != nil {
+		name = m.apple.artist.Title
+	}
+	genre := ""
+	if len(m.apple.artistPage.Genres) > 0 {
+		genre = m.apple.artistPage.Genres[0]
+	} else if m.apple.artist != nil {
+		genre = m.apple.artist.Artist
+	}
+	label := name
+	if genre != "" {
+		label += " · " + genre
+	}
+	n := len(m.apple.artistPage.Albums)
+	return fmt.Sprintf("◂ %s · %d disco%s", label, n, plural(n))
+}
+
 // tabRowsUnfiltered is the complete list behind the active tab.
 func (m Model) tabRowsUnfiltered() []models.Song {
 	if m.apple.open != nil && (m.tabIsApple() || m.tab == tabAll) {
@@ -490,6 +537,9 @@ func (m Model) renderTabContent(w, h int) string {
 			fmt.Sprintf("◂ %s · %d tracks · esc vuelve", m.apple.open.DisplayTitle(), len(m.apple.tracks)), w)) + "\n"
 		return header + m.renderRows(w, maxInt(h-1, 1), m.apple.tracks, m.tabPos)
 	}
+	if m.apple.artist != nil {
+		return m.renderAppleArtist(w, h)
+	}
 	if m.tab == tabAll {
 		return m.renderSearchBody(w, h)
 	}
@@ -644,7 +694,19 @@ func (m *Model) jumpToArtist() tea.Cmd {
 		m.notice = infoNotice("ese tema no tiene artista", "probá con otro tema", "")
 		return nil
 	}
+	// Apple songs carry no artist id, so ctrl+y has to search by name. The
+	// first exact artist is opened; homonyms get a notice.
+	if m.appleArtist != nil && m.artistJumpIsApple() {
+		return m.searchAppleArtist(artist)
+	}
 	return m.openFilteredAppleTab(tabArtists, artist)
+}
+
+func (m Model) artistJumpIsApple() bool {
+	if sel := m.selectedTabSong(); sel != nil && artistOfSong(*sel) != "" {
+		return sel.Source == models.SourceApple
+	}
+	return m.currentSong().Source == models.SourceApple
 }
 
 // openFilteredAppleTab switches to an Apple shelf with the filter set. It also
@@ -689,6 +751,23 @@ func (m Model) jumpField(field func(models.Song) string) string {
 	return ""
 }
 
+// activateArtistRow is enter inside an open artist page: an album opens its
+// tracks, a top song plays with the same loose-result policy as elsewhere.
+func (m *Model) activateArtistRow() tea.Cmd {
+	rows := m.artistRows()
+	if m.apple.artistPos < 0 || m.apple.artistPos >= len(rows) {
+		return nil
+	}
+	song := rows[m.apple.artistPos]
+	if song.Kind == "album" {
+		return m.openAppleCollection(song)
+	}
+	m.playToken++
+	m.queue.AddUnique(song)
+	m.setQueueCursorTo(song)
+	return tea.Batch(m.resolveAndPlay(song), m.autoplayCmd())
+}
+
 // activateTab is enter: play the song, open the collection, or dive into an
 // artist with a search for their name.
 func (m *Model) activateTab() tea.Cmd {
@@ -700,6 +779,9 @@ func (m *Model) activateTab() tea.Cmd {
 	case "album", "playlist":
 		return m.openAppleCollection(*song)
 	case "artist":
+		if song.Source == models.SourceApple && m.appleArtist != nil {
+			return m.openAppleArtist(*song)
+		}
 		return m.jumpToArtist()
 	}
 	// Inside an opened Apple album or playlist, enter means "play this

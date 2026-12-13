@@ -24,7 +24,7 @@ var Scenarios = []string{
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
 	"bigplayer-collapsed", "apple", "apple-playlists", "jump-album", "jump-artist",
-	"apple-art", "covers", "fuentes", "eq", "queue-100", "album-open",
+	"apple-art", "covers", "fuentes", "eq", "queue-100", "album-open", "artist-page",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -192,6 +192,33 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		m.focus = FocusList
 		m.tabPos = 7 // the second YouTube row: "1 A.M Study Music"
 		m.search.cursor = 7
+
+	case "artist-page":
+		// A homonymous artist opened in place: the genre in the header is the
+		// only disambiguation the catalogue gives us.
+		m.tab = tabAll
+		m.search.query = "dr donk"
+		m.search.term = "dr donk"
+		m.appleOK = func() bool { return true }
+		m.apple.artist = &models.Song{
+			Source: models.SourceApple, Kind: "artist", SourceID: "1313341475",
+			Title: "Dr Donk", Artist: "Dance",
+		}
+		m.apple.artistPage = AppleArtistPage{
+			Name:   "Dr Donk",
+			Genres: []string{"Dance"},
+			Art:    "https://example/{w}x{h}bb.jpg",
+			Songs: []models.Song{
+				{Source: models.SourceApple, Kind: "song", Title: "Zaag", Artist: "Dr Donk", Duration: 180},
+				{Source: models.SourceApple, Kind: "song", Title: "Donk", Artist: "Dr Donk", Duration: 200},
+			},
+			Albums: []models.Song{
+				{Source: models.SourceApple, Kind: "album", SourceID: "6810009785", Title: "Zaagstep", Artist: "Dr Donk", TrackCount: 18},
+				{Source: models.SourceApple, Kind: "album", SourceID: "6810009786", Title: "Hardcore Tools", Artist: "Dr Donk", TrackCount: 12},
+			},
+		}
+		m.focus = FocusList
+		m.apple.artistPos = 0
 
 	case "album-open":
 		// Todo with an Apple album opened in place: the header is the only

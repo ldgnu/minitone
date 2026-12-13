@@ -42,12 +42,33 @@ const (
 	// subscription) from being retried on every keystroke, while still letting
 	// it recover by itself instead of staying broken until the app restarts.
 	groupsErrTTL = 30 * time.Second
+
+	// artistTTL is the short cache for an opened artist page. Top songs and
+	// albums move slowly, but a wrong homonym should not stay cached for the
+	// whole session.
+	artistTTL    = 2 * time.Minute
+	artistErrTTL = 30 * time.Second
 )
 
 // Groups is what the browse panel shows for Apple Music: the catalogue hits for
 // the typed term plus the two account lists that are the same for every term.
 type Groups struct {
 	Songs, Albums, Playlists, Artists, Liked, New []models.Song
+}
+
+// ArtistPage is one artist's catalogue page, ready for the UI.
+type ArtistPage struct {
+	Name   string
+	Genres []string
+	Art    string
+	Albums []models.Song
+	Songs  []models.Song
+}
+
+type artistPageEntry struct {
+	page ArtistPage
+	err  error
+	at   time.Time
 }
 
 // songCache holds one account-wide list between searches. It is deliberately
@@ -142,6 +163,7 @@ type appleEngine interface {
 	Search(term string) (appleeng.SearchResults, error)
 	Library() (appleeng.SearchResults, error)
 	Recommendations() ([]appleeng.Track, error)
+	ArtistPage(id string) (appleeng.ArtistPage, error)
 	Collection(kind, id string) ([]appleeng.Track, error)
 	Play(kind, id string) error
 	PlayPause() error
@@ -164,6 +186,9 @@ type Client struct {
 	// libraryCache/songCache for why they are cached.
 	account libraryCache
 	picks   songCache
+
+	artistMu    sync.Mutex
+	artistPages map[string]artistPageEntry
 
 	// first is closed by the first successful poll. Snapshot readers that
 	// cannot act on a zero value (the --apple-login check) wait on it instead
@@ -567,6 +592,51 @@ func toSongs(ts []appleeng.Track) []models.Song {
 // Opening a record is a different question from searching for one: the shelf
 // lists the container, this lists what is inside it. Long playlists are capped
 // by the relationship limit (100), which is Apple's, not ours.
+// ArtistPage loads one artist's page with a short cache. Like GroupsContext,
+// the lock is held across the CDP call so a burst of the same id cannot stack
+// browser round trips.
+func (c *Client) ArtistPage(ctx context.Context, id string) (ArtistPage, error) {
+	if err := ctx.Err(); err != nil {
+		return ArtistPage{}, err
+	}
+	if id == "" {
+		return ArtistPage{}, fmt.Errorf("apple artist: empty id")
+	}
+
+	c.artistMu.Lock()
+	defer c.artistMu.Unlock()
+	if c.artistPages == nil {
+		c.artistPages = map[string]artistPageEntry{}
+	}
+	if e, ok := c.artistPages[id]; ok {
+		ttl := artistTTL
+		if e.err != nil {
+			ttl = artistErrTTL
+		}
+		if time.Since(e.at) < ttl {
+			return e.page, e.err
+		}
+	}
+
+	raw, err := c.eng.ArtistPage(id)
+	if err != nil && len(raw.Albums) == 0 && len(raw.Songs) == 0 && raw.Name == "" {
+		c.artistPages[id] = artistPageEntry{err: fmt.Errorf("apple artist: %w", err), at: time.Now()}
+		return ArtistPage{}, fmt.Errorf("apple artist: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return ArtistPage{}, err
+	}
+	page := ArtistPage{
+		Name: raw.Name, Genres: raw.Genres, Art: raw.Art,
+		Albums: toSongs(raw.Albums), Songs: toSongs(raw.Songs),
+	}
+	c.artistPages[id] = artistPageEntry{page: page, err: err, at: time.Now()}
+	if err != nil {
+		return page, fmt.Errorf("apple artist: %w", err)
+	}
+	return page, nil
+}
+
 func (c *Client) Collection(ctx context.Context, kind, id string) ([]models.Song, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

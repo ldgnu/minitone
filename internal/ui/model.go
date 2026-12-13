@@ -273,6 +273,7 @@ type Model struct {
 
 	appleGroups func(ctx context.Context, term string) (AppleGroups, error)
 	appleTracks func(ctx context.Context, kind, id string) ([]models.Song, error)
+	appleArtist func(ctx context.Context, id string) (AppleArtistPage, error)
 	apple       appleState
 
 	autoplay         bool
@@ -421,6 +422,9 @@ type Deps struct {
 	// album or playlist. Nil when Apple Music is disabled.
 	AppleGroups func(ctx context.Context, term string) (AppleGroups, error)
 	AppleTracks func(ctx context.Context, kind, id string) ([]models.Song, error)
+	// AppleArtist loads one artist's page by catalogue id. Nil keeps the old
+	// name-search fallback (Artists tab) when the app has no wiring yet.
+	AppleArtist func(ctx context.Context, id string) (AppleArtistPage, error)
 
 	// Autoplay keeps a finished queue going. AutoplayTracks searches one source
 	// by artist; it is nil when no source can answer.
@@ -513,6 +517,7 @@ func New(d Deps) Model {
 		stopSpectrum:     d.SpectrumStop,
 		appleGroups:      d.AppleGroups,
 		appleTracks:      d.AppleTracks,
+		appleArtist:      d.AppleArtist,
 		autoplay:         d.Autoplay,
 		autoplayTracks:   d.AutoplayTracks,
 		themeIdx:         ThemeIndex(d.Theme),

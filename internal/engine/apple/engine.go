@@ -645,6 +645,45 @@ func (e *Engine) Collection(kind, id string) ([]Track, error) {
 	return out, nil
 }
 
+// ArtistPage is one artist's catalogue page: identity, top songs and albums.
+// Genres are what lets the UI tell two homonymous artists apart; Art is an
+// artwork template with {w}/{h} placeholders, like every other Track.
+type ArtistPage struct {
+	Name   string
+	Genres []string
+	Art    string
+	Albums []Track
+	Songs  []Track
+}
+
+// ArtistPage loads the artist endpoints independently, so one failed section
+// still leaves the rest usable. A non-empty error is returned with whatever did
+// arrive, matching Collection and Recommendations.
+func (e *Engine) ArtistPage(id string) (ArtistPage, error) {
+	if id == "" {
+		return ArtistPage{}, fmt.Errorf("empty artist id")
+	}
+	var raw struct {
+		Name   string    `json:"name"`
+		Genres []string  `json:"genres"`
+		Art    string    `json:"art"`
+		Albums []jsTrack `json:"albums"`
+		Songs  []jsTrack `json:"songs"`
+		Err    string    `json:"err"`
+	}
+	if err := e.evalJSON(fmt.Sprintf(artistPageJS, jsStr(id)), &raw); err != nil {
+		return ArtistPage{}, err
+	}
+	page := ArtistPage{
+		Name: raw.Name, Genres: raw.Genres, Art: raw.Art,
+		Albums: tracks(raw.Albums), Songs: tracks(raw.Songs),
+	}
+	if raw.Err != "" {
+		return page, errors.New(raw.Err)
+	}
+	return page, nil
+}
+
 // Recommendations is the account's "New Music" shelf, flattened into albums and
 // playlists. A section that only holds stations or songs contributes nothing:
 // this feeds a browse list, not a radio. Failures are returned as they come —

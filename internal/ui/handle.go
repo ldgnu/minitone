@@ -297,6 +297,9 @@ func (m *Model) enterCmd() tea.Cmd {
 		m.enterLibrary()
 		return nil
 	}
+	if m.apple.artist != nil && m.apple.open == nil {
+		return m.activateArtistRow()
+	}
 	// One pane: enter always acts on the row the cursor is on. In Todo,
 	// collection and artist rows need the routed path; plain songs still use
 	// the loose-result policy below.
@@ -380,9 +383,20 @@ func (m *Model) handleEscape() tea.Cmd {
 	case m.apple.open != nil:
 		// Backing out of a record is one step, before leaving the list: esc
 		// always undoes exactly the last thing you did and returns to the
-		// results cursor it was opened from.
+		// artist page or the results cursor it was opened from.
 		m.apple.open = nil
 		m.apple.tracks = nil
+		if m.apple.artist != nil {
+			m.tabPos = 0
+			return nil
+		}
+		m.tabPos = m.apple.returnPos
+		m.clampTabPos()
+		return nil
+	case m.apple.artist != nil:
+		m.apple.artist = nil
+		m.apple.artistPage = AppleArtistPage{}
+		m.apple.artistPos = 0
 		m.tabPos = m.apple.returnPos
 		m.clampTabPos()
 		return nil

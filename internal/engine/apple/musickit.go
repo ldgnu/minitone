@@ -635,6 +635,61 @@ const collectionJS = `(async () => {
   }
 })()`
 
+// artistPageJS loads one artist's page. The three catalogue endpoints are
+// independent: a missing top-songs list must not throw away the albums (and
+// vice versa). The error string is only the first part that failed, exactly
+// like the other partial-result snippets in this file.
+const artistPageJS = `(async () => {
+  const mk = MusicKit.getInstance();
+  const sf = mk.storefrontId || 'us';
+  const id = %s;
+  const eid = encodeURIComponent(id);
+  const errs = [];
+  const err = (e) => ((e && e.message) || String(e));
+  let name = '', genres = [], art = '';
+  try {
+    const r = await mk.api.music('/v1/catalog/' + sf + '/artists/' + eid);
+    const x = ((r && r.data) || [])[0] || {};
+    const a = x.attributes || {};
+    name = a.name || '';
+    genres = a.genreNames || [];
+    art = (a.artwork && a.artwork.url) || '';
+  } catch (e) {
+    errs.push('artist: ' + err(e));
+  }
+  let albums = [];
+  try {
+    const r = await mk.api.music('/v1/catalog/' + sf + '/artists/' + eid + '/albums', { limit: 50 });
+    albums = (((r && r.data) || [])).map((x) => {
+      const a = x.attributes || {};
+      return {
+        id: String(x.id), kind: 'album',
+        title: a.name || '', artist: a.artistName || name,
+        album: '', durMs: 0, count: a.trackCount || 0,
+        art: (a.artwork && a.artwork.url) || '',
+      };
+    });
+  } catch (e) {
+    errs.push('albums: ' + err(e));
+  }
+  let songs = [];
+  try {
+    const r = await mk.api.music('/v1/catalog/' + sf + '/artists/' + eid + '/view/top-songs', { limit: 20 });
+    songs = (((r && r.data) || [])).map((x) => {
+      const a = x.attributes || {};
+      return {
+        id: String(x.id), kind: 'song',
+        title: a.name || '', artist: a.artistName || name,
+        album: a.albumName || '', durMs: a.durationInMillis || 0,
+        art: (a.artwork && a.artwork.url) || '',
+      };
+    });
+  } catch (e) {
+    errs.push('songs: ' + err(e));
+  }
+  return JSON.stringify({ name: name, genres: genres, art: art, albums: albums, songs: songs, err: errs.join(' · ') });
+})()`
+
 // recommendationsJS is the account's "New Music" shelf. Each recommendation is
 // a section (a mood, a genre, "made for you") whose
 // relationships.contents.data holds the actual albums and playlists. A section

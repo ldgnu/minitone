@@ -124,6 +124,11 @@ type fakeEngine struct {
 	collErr   error
 	collKind  string
 	collID    string
+
+	artist     appleeng.ArtistPage
+	artistErr  error
+	artistID   string
+	artistCall int
 }
 
 func (f *fakeEngine) State() (appleeng.State, error) { return appleeng.State{}, nil }
@@ -136,6 +141,11 @@ func (f *fakeEngine) Library() (appleeng.SearchResults, error) {
 	return f.lib, f.libErr
 }
 func (f *fakeEngine) Recommendations() ([]appleeng.Track, error) { return f.recs, f.recErr }
+func (f *fakeEngine) ArtistPage(id string) (appleeng.ArtistPage, error) {
+	f.artistID = id
+	f.artistCall++
+	return f.artist, f.artistErr
+}
 func (f *fakeEngine) Collection(kind, id string) ([]appleeng.Track, error) {
 	f.collKind, f.collID = kind, id
 	return f.coll, f.collErr

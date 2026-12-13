@@ -123,6 +123,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyAutoplay(msg)
 	case appleGroupsMsg:
 		return m.applyAppleGroups(msg)
+	case appleArtistMsg:
+		return m.applyAppleArtist(msg)
+	case appleArtistSearchMsg:
+		return m.applyAppleArtistSearch(msg)
 	case appleTracksMsg:
 		return m.applyAppleTracks(msg)
 	case playOKMsg:
