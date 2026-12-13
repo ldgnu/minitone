@@ -60,6 +60,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
+		// Global track change, even while the caret is in the filter: ctrl is
+		// unambiguous, so it does not compete with typing.
+		switch msg.String() {
+		case m.keys.NextChord.key:
+			return m, m.playNext()
+		case m.keys.PrevChord.key:
+			return m, m.playPrev()
+		}
 		return m.handleKey(msg)
 
 	case searchEventMsg:

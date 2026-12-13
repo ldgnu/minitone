@@ -40,6 +40,12 @@ func key(s string) tea.KeyMsg {
 	if s == "shift+right" {
 		return tea.KeyMsg{Type: tea.KeyShiftRight}
 	}
+	if s == "ctrl+right" {
+		return tea.KeyMsg{Type: tea.KeyCtrlRight}
+	}
+	if s == "ctrl+left" {
+		return tea.KeyMsg{Type: tea.KeyCtrlLeft}
+	}
 	if strings.HasPrefix(s, "ctrl+") && len(s) == 6 {
 		if t, ok := ctrlKeys[s[5:]]; ok {
 			return tea.KeyMsg{Type: t}

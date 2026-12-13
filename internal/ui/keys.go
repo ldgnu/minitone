@@ -120,6 +120,11 @@ type KeyMap struct {
 	Mute       binding
 	Stop       binding
 
+	// ctrl+arrows are global track changes: they work while typing, where the
+	// bare punctuation aliases would become text.
+	NextChord binding
+	PrevChord binding
+
 	// Main-list chords. The main list no longer runs letters, but the panels
 	// above keep their letter bindings untouched, so these live beside them
 	// instead of replacing them.
@@ -190,6 +195,8 @@ func NewKeyMap() KeyMap {
 		PrevKey:    binding{"p", "previous"},
 		Mute:       binding{"m", "mute"},
 		Stop:       binding{"s", "stop"},
+		NextChord:  binding{"ctrl+right", "next"},
+		PrevChord:  binding{"ctrl+left", "previous"},
 
 		// Main list: letters are text, so these chords carry the row actions.
 		EnqueueChord: binding{"ctrl+n", "enqueue"},
@@ -364,12 +371,18 @@ func (m Model) hintsFor() []hint {
 		}
 	}
 	if actions := m.actionHints(); len(actions) > 0 {
+		// Keep the transport change visible next to the row actions; the
+		// whole hint is dropped if the terminal is too narrow.
+		if n := len(actions); n > 0 && actions[n-1].key == k.HelpKey.key {
+			actions = append(actions[:n-1],
+				hint{">/< · ctrl+←→", "tema"}, actions[n-1])
+		}
 		return actions
 	}
 	return []hint{
 		{"↑↓", "mover"},
 		{k.Tab.key, "buscar"},
-		{">/<", "tema"},
+		{">/< · ctrl+←→", "tema"},
 		{"\\", "mute"},
 		{k.PlayerAlt.key, "player"},
 		{k.HelpKey.key, "ayuda"},

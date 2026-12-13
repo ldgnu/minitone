@@ -55,8 +55,8 @@ func (k KeyMap) commandCatalog() []command {
 	return []command{
 		// ── reproducir ──
 		{[]action{actPause}, k.Space.key, "space", "play/pausa", groupPlayback},
-		{[]action{actPrev}, "", "< / ,", "anterior", groupPlayback},
-		{[]action{actNext}, "", "> / .", "siguiente", groupPlayback},
+		{[]action{actPrev}, "", "< / , / ctrl+←", "anterior", groupPlayback},
+		{[]action{actNext}, "", "> / . / ctrl+→", "siguiente", groupPlayback},
 		{[]action{actSeekBack}, k.Left.key, "", "seek ±5s", groupPlayback},
 		{[]action{actSeekFwd}, k.Right.key, "", "seek ±5s", groupPlayback},
 		{[]action{actSeekBack30}, k.SeekBack30.key, "shift+←", "seek ±30s", groupPlayback},
