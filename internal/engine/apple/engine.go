@@ -16,6 +16,7 @@ import (
 	cdpnetwork "github.com/chromedp/cdproto/network"
 	cdpruntime "github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
+	"github.com/ldgnu/minitone/internal/logfile"
 )
 
 // browserAppID is both the Chromium --class and the sway app_id used to find
@@ -66,6 +67,8 @@ type Engine struct {
 	windows windowController
 }
 
+var engineLog = logfile.Default()
+
 func launch(dir string, visible bool) (context.Context, []context.CancelFunc) {
 	opts := []chromedp.ExecAllocatorOption{
 		chromedp.NoFirstRun,
@@ -101,7 +104,10 @@ func launch(dir string, visible bool) (context.Context, []context.CancelFunc) {
 		)
 	}
 	actx, acancel := chromedp.NewExecAllocator(context.Background(), opts...)
-	ctx, ccancel := chromedp.NewContext(actx)
+	ctx, ccancel := chromedp.NewContext(actx,
+		chromedp.WithErrorf(engineLog.Errorf),
+		chromedp.WithLogf(engineLog.Printf),
+	)
 	return ctx, []context.CancelFunc{ccancel, acancel}
 }
 

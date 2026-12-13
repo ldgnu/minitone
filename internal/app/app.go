@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/ldgnu/minitone/internal/config"
 	"github.com/ldgnu/minitone/internal/discover"
 	"github.com/ldgnu/minitone/internal/eq"
+	"github.com/ldgnu/minitone/internal/logfile"
 	"github.com/ldgnu/minitone/internal/models"
 	"github.com/ldgnu/minitone/internal/mpris"
 	"github.com/ldgnu/minitone/internal/player"
@@ -81,7 +81,7 @@ func New() *App {
 
 	// mpv is optional at start-up: the UI explains itself if it is absent.
 	if err := p.Start(); err != nil && err != player.ErrNotInstalled {
-		fmt.Fprintf(os.Stderr, "minitone: player: %v\n", err)
+		logfile.Default().Printf("minitone: player: %v", err)
 	}
 
 	// Apple Music is connected lazily: constructing this costs nothing, and the
@@ -137,7 +137,7 @@ func New() *App {
 			pc := make(chan struct{}, 4)
 			svc := mpris.New(p, nc, pc)
 			if err := svc.Start(); err != nil {
-				fmt.Fprintf(os.Stderr, "minitone: mpris disabled: %v\n", err)
+				logfile.Default().Printf("minitone: mpris disabled: %v", err)
 			} else {
 				mprisSvc = svc
 				mprisNextCh, mprisPrevCh = nc, pc
@@ -152,7 +152,7 @@ func New() *App {
 		err := sc.PingContext(pingCtx)
 		cancel()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "minitone: navidrome ping failed: %v\n", err)
+			logfile.Default().Printf("minitone: navidrome ping failed: %v", err)
 		} else {
 			nd = navSrc.New(sc)
 		}

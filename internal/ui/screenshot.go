@@ -24,7 +24,7 @@ var Scenarios = []string{
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
 	"bigplayer-collapsed", "apple", "apple-playlists", "jump-album", "jump-artist",
-	"apple-art", "covers", "fuentes", "eq",
+	"apple-art", "covers", "fuentes", "eq", "queue-100",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -218,6 +218,19 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		q.SetCursor(0)
 		m.tab = tabQueue
 		m.focus = FocusList
+
+	case "queue-100":
+		// A full queue with the expanded player: the two zones that used to
+		// collide (list and 11-row player) must stay on their own rows at both
+		// 100x40 and 100x28.
+		p.SetPreview("Teardrop", "Massive Attack", "", "youtube", 88, 320, 70)
+		for i := 0; i < 100; i++ {
+			q.Add(yt("Queue track "+itoa(i+1), "Various", 180+i, 320))
+		}
+		q.SetCursor(50)
+		m.tab = tabQueue
+		m.focus = FocusList
+		m.bigPlayer = true
 
 	case "confirm":
 		// A destructive action waiting for its second keypress. The confirm
