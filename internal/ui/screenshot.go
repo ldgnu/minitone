@@ -24,7 +24,7 @@ var Scenarios = []string{
 	"history", "library", "playlists", "details", "help", "video",
 	"searching", "error", "noresults", "confirm", "compact", "narrow", "bigplayer",
 	"bigplayer-collapsed", "apple", "apple-playlists", "jump-album", "jump-artist",
-	"apple-art", "covers", "fuentes", "eq", "queue-100",
+	"apple-art", "covers", "fuentes", "eq", "queue-100", "album-open",
 }
 
 // Screenshot renders a static frame of the UI for the given scenario.
@@ -167,13 +167,53 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		m.search.bySource[search.SourceLibrary] = []models.Song{
 			local("Midnight City", "M83", "Hurry Up, We're Dreaming", 244),
 		}
+		// Apple's grouped results live above the other sources in Todo.
+		m.appleOK = func() bool { return true }
+		m.apple.groups = AppleGroups{
+			Albums: []models.Song{
+				{Source: models.SourceApple, Kind: "album", SourceID: "l.1", Title: "Hurry Up, We're Dreaming", Artist: "M83", TrackCount: 22},
+				{Source: models.SourceApple, Kind: "album", SourceID: "l.2", Title: "Discovery", Artist: "Daft Punk", TrackCount: 14},
+			},
+			Artists: []models.Song{
+				{Source: models.SourceApple, Kind: "artist", SourceID: "a.1", Title: "M83"},
+			},
+			Playlists: []models.Song{
+				{Source: models.SourceApple, Kind: "playlist", SourceID: "p.1", Title: "Late night", TrackCount: 18},
+			},
+		}
+		m.search.bySource[search.SourceApple] = []models.Song{
+			{Source: models.SourceApple, Kind: "song", SourceID: "s.1", Title: "Midnight City", Artist: "M83", Album: "Hurry Up, We're Dreaming", Duration: 244},
+			{Source: models.SourceApple, Kind: "song", SourceID: "s.2", Title: "Outro", Artist: "M83", Album: "Hurry Up, We're Dreaming", Duration: 240},
+		}
 		// Something is playing while the results stream, so the player bar's
 		// progress and the theme's selection colour are both exercised.
 		m.lastSong = yt("Midnight City", "M83", 244, 320)
 		p.SetPreview("Midnight City", "M83", "", "youtube", 102, 244, 72)
 		m.focus = FocusList
+		m.tabPos = 7 // the second YouTube row: "1 A.M Study Music"
+		m.search.cursor = 7
+
+	case "album-open":
+		// Todo with an Apple album opened in place: the header is the only
+		// trace that we left the results list, and esc goes back to it.
+		m.tab = tabAll
+		m.search.query = "lofi"
+		m.search.term = "lofi"
+		m.search.bySource = map[string][]models.Song{
+			search.SourceYouTube: {yt("lofi beats vol. 1", "kupla", 3540, 256)},
+		}
+		m.appleOK = func() bool { return true }
+		m.apple.open = &models.Song{
+			Source: models.SourceApple, Kind: "album", SourceID: "l.1",
+			Title: "Hurry Up, We're Dreaming", Artist: "M83", TrackCount: 3,
+		}
+		m.apple.tracks = []models.Song{
+			{Source: models.SourceApple, Kind: "song", Title: "Intro", Artist: "M83", Duration: 320},
+			{Source: models.SourceApple, Kind: "song", Title: "Midnight City", Artist: "M83", Duration: 244},
+			{Source: models.SourceApple, Kind: "song", Title: "Reunion", Artist: "M83", Duration: 226},
+		}
+		m.focus = FocusList
 		m.tabPos = 1
-		m.search.cursor = 1
 
 	case "searching":
 		// Mid-fan-out: Apple still searching, YouTube answered with four and

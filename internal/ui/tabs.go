@@ -122,9 +122,67 @@ func filterSongs(rows []models.Song, term string) []models.Song {
 	return out
 }
 
+// resultSection is one labelled block in the Todo list. The flat cursor walks
+// only the items; the headings are rendered between them.
+type resultSection struct {
+	name  string
+	items []models.Song
+}
+
+// appleSectionsEnabled reports whether Todo should show Apple's grouped
+// results. A /prefix or a non-Apple source restriction wins.
+func (m Model) appleSectionsEnabled() bool {
+	if m.tab != tabAll || m.search.term == "" {
+		return false
+	}
+	if m.appleOK == nil || !m.appleOK() {
+		return false
+	}
+	want := m.activeSource()
+	return want == "" || want == search.SourceApple
+}
+
+func (m Model) appleSectionTotal() int {
+	g := m.apple.groups
+	songs := m.search.bySource[search.SourceApple]
+	if len(songs) == 0 {
+		songs = g.Songs
+	}
+	return len(g.Albums) + len(g.Artists) + len(g.Playlists) + len(songs)
+}
+
+// todoSections is the one ordered list Todo renders and tabRows flattens.
+func (m Model) todoSections() []resultSection {
+	apple := m.appleSectionsEnabled()
+	out := make([]resultSection, 0, 8)
+	if apple {
+		g := m.apple.groups
+		add := func(name string, items []models.Song) {
+			if len(items) > 0 {
+				out = append(out, resultSection{name: name, items: items})
+			}
+		}
+		add("Discos", g.Albums)
+		add("Artistas", g.Artists)
+		add("Playlists", g.Playlists)
+		songs := m.search.bySource[search.SourceApple]
+		if len(songs) == 0 {
+			songs = g.Songs
+		}
+		add("Canciones", songs)
+	}
+	for _, g := range m.search.groups() {
+		if apple && g.Name == search.SourceApple {
+			continue
+		}
+		out = append(out, resultSection{name: groupLabel(g.Name), items: g.Items})
+	}
+	return out
+}
+
 // tabRowsUnfiltered is the complete list behind the active tab.
 func (m Model) tabRowsUnfiltered() []models.Song {
-	if m.apple.open != nil && m.tabIsApple() {
+	if m.apple.open != nil && (m.tabIsApple() || m.tab == tabAll) {
 		// An opened album or playlist replaces the shelf until esc.
 		return m.apple.tracks
 	}
@@ -158,10 +216,11 @@ func (m Model) tabRowsUnfiltered() []models.Song {
 		}
 		return m.hist.Songs()
 	}
-	// tabAll: every source's results, merged in the order the groups come in.
+	// tabAll: the ordered sections, flattened. The cursor and the renderer
+	// both read this, so headings cannot make them disagree.
 	var out []models.Song
-	for _, g := range m.search.groups() {
-		out = append(out, g.Items...)
+	for _, sec := range m.todoSections() {
+		out = append(out, sec.items...)
 	}
 	return out
 }
@@ -260,6 +319,12 @@ func (m Model) renderFilter(w int) string { return m.renderSearch() }
 // local tab is filtered, and the catalogue size on the Apple shelves.
 func (m Model) searchCounter() string {
 	switch {
+	case m.apple.open != nil && (m.tab == tabAll || m.tabIsApple()):
+		if n := len(m.apple.tracks); n > 0 {
+			return m.styles.Dimmed.Render(fmt.Sprintf("%d tema%s", n, plural(n)))
+		}
+		return ""
+
 	case m.tabIsApple():
 		if n := m.tabListLen(); n > 0 {
 			return m.styles.Dimmed.Render(fmt.Sprintf("%d tema%s", n, plural(n)))
@@ -290,12 +355,35 @@ func (m Model) searchCounter() string {
 			return line
 		}
 	}
-	if n := m.search.total(); n > 0 {
-		groups := len(m.search.groups())
+	if n := m.todoResultCount(); n > 0 {
+		groups := m.todoSourceCount()
 		return m.styles.Dimmed.Render(fmt.Sprintf("%d resultado%s · %d fuente%s",
 			n, plural(n), groups, plural(groups)))
 	}
 	return ""
+}
+
+func (m Model) todoResultCount() int {
+	if m.appleSectionsEnabled() {
+		return len(m.tabRowsUnfiltered())
+	}
+	return m.search.total()
+}
+
+func (m Model) todoSourceCount() int {
+	if !m.appleSectionsEnabled() {
+		return len(m.search.groups())
+	}
+	n := 0
+	if m.appleSectionTotal() > 0 {
+		n++
+	}
+	for _, g := range m.search.groups() {
+		if g.Name != search.SourceApple {
+			n++
+		}
+	}
+	return n
 }
 
 // sourceStatusLine is the live per-source state shown on the counter while the
@@ -310,11 +398,15 @@ func (m Model) sourceStatusLine() string {
 	parts := make([]string, 0, len(names))
 	for _, name := range names {
 		alias := sourceAlias(name)
+		appleGrouped := name == search.SourceApple && m.appleSectionsEnabled()
 		switch {
-		case m.search.pending[name]:
+		case m.search.pending[name], appleGrouped && m.apple.loading:
 			parts = append(parts, m.styles.Dimmed.Render(alias+" ⋯"))
 		case m.search.failures[name] != nil:
 			parts = append(parts, m.styles.Error.Render(alias+" ✕"))
+		case appleGrouped:
+			parts = append(parts, m.styles.Dimmed.Render(
+				fmt.Sprintf("%s ✓ %d", alias, m.appleSectionTotal())))
 		default:
 			n := len(m.search.bySource[name])
 			parts = append(parts, m.styles.Dimmed.Render(fmt.Sprintf("%s ✓ %d", alias, n)))
@@ -392,6 +484,12 @@ func (m Model) renderTabContent(w, h int) string {
 		}
 		return m.renderWelcome(w, h)
 	}
+	// An opened collection takes over Todo too, not only the Apple tabs.
+	if m.apple.open != nil && (m.tabIsApple() || m.tab == tabAll) {
+		header := m.styles.PanelTitle.Render(truncate(
+			fmt.Sprintf("◂ %s · %d tracks · esc vuelve", m.apple.open.DisplayTitle(), len(m.apple.tracks)), w)) + "\n"
+		return header + m.renderRows(w, maxInt(h-1, 1), m.apple.tracks, m.tabPos)
+	}
 	if m.tab == tabAll {
 		return m.renderSearchBody(w, h)
 	}
@@ -401,13 +499,7 @@ func (m Model) renderTabContent(w, h int) string {
 	if m.grid && m.tabIsCatalog() && m.apple.open == nil {
 		return m.renderCoverGrid(w, h)
 	}
-	header := ""
-	if m.apple.open != nil {
-		header = m.styles.PanelTitle.Render(truncate(
-			fmt.Sprintf("◂ %s · %d tracks · esc vuelve", m.apple.open.DisplayTitle(), len(m.apple.tracks)), w)) + "\n"
-		h--
-	}
-	return header + m.renderRows(w, h, m.tabRows(), m.tabCursor())
+	return m.renderRows(w, h, m.tabRows(), m.tabCursor())
 }
 
 // renderOverlay draws the modal panel that is open, at the content size.
@@ -608,12 +700,11 @@ func (m *Model) activateTab() tea.Cmd {
 	case "album", "playlist":
 		return m.openAppleCollection(*song)
 	case "artist":
-		m.search.query = song.Title
-		return m.triggerSearch()
+		return m.jumpToArtist()
 	}
 	// Inside an opened Apple album or playlist, enter means "play this
 	// collection from here", not "append one more loose track".
-	if m.apple.open != nil && m.tabIsApple() {
+	if m.apple.open != nil && (m.tabIsApple() || m.tab == tabAll) {
 		if len(m.apple.tracks) > 0 {
 			return m.playCollection(*song, m.apple.tracks, m.tabPos)
 		}

@@ -566,6 +566,11 @@ func (m *Model) triggerSearch() tea.Cmd {
 	m.search.cursor = 0
 	m.search.group = 0
 	m.err = nil
+	if m.tab == tabAll {
+		// A new search starts at the results, not inside the old collection.
+		m.apple.open = nil
+		m.apple.tracks = nil
+	}
 
 	if term == "" {
 		m.search.reset()
@@ -597,6 +602,13 @@ func (m *Model) triggerSearch() tea.Cmd {
 		m.search.pending[s] = true
 	}
 	m.notice = notice{}
+	var appleCmd tea.Cmd
+	if m.appleSectionsEnabled() {
+		// The grouped Apple rows are a separate call from the song fan-out;
+		// clear the old term's shelves so the list never mixes searches.
+		m.apple.groups = AppleGroups{}
+		appleCmd = m.refreshApple(term)
+	}
 
 	if m.sm != nil {
 		// Restriction comes from the /prefix or the selector; the query handed
@@ -618,7 +630,7 @@ func (m *Model) triggerSearch() tea.Cmd {
 		}
 		m.sm.Search(term)
 	}
-	return nil
+	return appleCmd
 }
 
 // retryAction re-runs whatever the active notice says failed. It is the "r"

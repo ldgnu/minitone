@@ -17,8 +17,8 @@ import (
 // bottom. Group headers are not selectable; the cursor still walks the flat
 // list the rest of the model uses.
 func (m Model) renderSearchBody(w, h int) string {
-	groups := m.search.groups()
-	if len(groups) == 0 {
+	sections := m.todoSections()
+	if len(sections) == 0 {
 		if m.search.running {
 			return m.renderSearching(w, h)
 		}
@@ -29,9 +29,9 @@ func (m Model) renderSearchBody(w, h int) string {
 	flat := 0
 	cursor := m.tabCursor()
 	selected := -1
-	for _, g := range groups {
-		rows = append(rows, m.searchGroupHeader(g, w))
-		for _, s := range g.Items {
+	for _, sec := range sections {
+		rows = append(rows, m.searchSectionHeader(sec.name, len(sec.items), w))
+		for _, s := range sec.items {
 			isSel := m.focus == FocusList && flat == cursor
 			rows = append(rows, m.searchRow(s, isSel, w))
 			if isSel {
@@ -70,11 +70,11 @@ func (m Model) renderSearchBody(w, h int) string {
 	return b.String()
 }
 
-// searchGroupHeader is the H2 line of a source: ▸ YouTube (4).
-func (m Model) searchGroupHeader(g models.SearchResultGroup, w int) string {
-	label := "▸ " + groupLabel(g.Name)
+// searchSectionHeader is the H2 line of a section: ▸ Discos (2) or ▸ YouTube (4).
+func (m Model) searchSectionHeader(name string, count, w int) string {
+	label := "▸ " + name
 	line := " " + m.styles.Group.Render(label) +
-		m.styles.Dimmed.Render(fmt.Sprintf(" (%d)", len(g.Items)))
+		m.styles.Dimmed.Render(fmt.Sprintf(" (%d)", count))
 	return truncateWidth(line, w)
 }
 

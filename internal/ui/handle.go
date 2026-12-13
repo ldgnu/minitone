@@ -297,9 +297,16 @@ func (m *Model) enterCmd() tea.Cmd {
 		m.enterLibrary()
 		return nil
 	}
-	// One pane: enter always acts on the row the cursor is on.
-	if m.panel == PanelNone && (m.tab != tabAll || m.apple.open != nil) {
-		return m.activateTab()
+	// One pane: enter always acts on the row the cursor is on. In Todo,
+	// collection and artist rows need the routed path; plain songs still use
+	// the loose-result policy below.
+	if m.panel == PanelNone {
+		if m.tab != tabAll || m.apple.open != nil {
+			return m.activateTab()
+		}
+		if sel := m.selectedTabSong(); sel != nil && sel.Kind != "" && sel.Kind != "song" {
+			return m.activateTab()
+		}
 	}
 	if cmd := m.playSelected(); cmd != nil {
 		return cmd
@@ -372,10 +379,12 @@ func (m *Model) handleEscape() tea.Cmd {
 		return nil
 	case m.apple.open != nil:
 		// Backing out of a record is one step, before leaving the list: esc
-		// always undoes exactly the last thing you did.
+		// always undoes exactly the last thing you did and returns to the
+		// results cursor it was opened from.
 		m.apple.open = nil
 		m.apple.tracks = nil
-		m.tabPos = 0
+		m.tabPos = m.apple.returnPos
+		m.clampTabPos()
 		return nil
 	case m.notice.active() && m.notice.kind == noticeError:
 		m.notice = notice{}

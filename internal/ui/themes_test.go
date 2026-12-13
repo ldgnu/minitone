@@ -109,7 +109,7 @@ func TestThemeNormalization(t *testing.T) {
 func TestAllThemesRenderSearch(t *testing.T) {
 	for _, th := range themes {
 		out := Screenshot("search", 100, 28, th.Name)
-		for _, want := range []string{"12 resultados", "▸ 1 A.M Study Music", "█"} {
+		for _, want := range []string{"18 resultados", "▸ 1 A.M Study Music", "█"} {
 			if !strings.Contains(out, want) {
 				t.Fatalf("%s: search screen missing %q", th.Name, want)
 			}

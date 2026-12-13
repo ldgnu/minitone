@@ -20,8 +20,9 @@ func TestSearchGroupsAndCounter(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"▸ YouTube (4)", "▸ Radio (2)", "▸ Navidrome (5)", "▸ Library (1)",
-		"12 resultados · 4 fuentes",
+		"▸ Discos (2)", "▸ Artistas (1)", "▸ Playlists (1)", "▸ Canciones (2)",
+		"▸ YouTube (4)", "▸ Radio (2)", "▸ Navidrome (5)",
+		"18 resultados · 5 fuentes",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("search body missing %q:\n%s", want, out)

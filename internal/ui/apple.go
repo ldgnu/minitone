@@ -40,6 +40,9 @@ type appleState struct {
 	// shelf. nil means "we are looking at a tab".
 	open   *models.Song
 	tracks []models.Song
+	// returnPos is the results cursor before opening a collection, so esc
+	// lands exactly where the user left the results.
+	returnPos int
 }
 
 type appleGroupsMsg struct {
@@ -115,6 +118,9 @@ func (m Model) applyAppleTracks(msg appleTracksMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		m.notice = errorNotice("no pude abrir "+msg.song.DisplayTitle(), errText(msg.err), "esc cerrar")
 		return m, nil
+	}
+	if m.apple.open == nil {
+		m.apple.returnPos = m.tabPos
 	}
 	opened := msg.song
 	m.apple.open = &opened
