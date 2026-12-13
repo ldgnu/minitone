@@ -96,6 +96,11 @@ func main() {
 
 Usage:
   minitone                    start the player
+  minitone play <search>      play the best match in the running instance
+  minitone search <search>    print what the running instance finds
+  minitone queue <search>     append the best match to its queue
+  minitone status [--json]    show what it is playing
+  minitone next · prev · pause
   minitone --apple-login      connect Apple Music (opens a sign-in window)
   minitone --import-playlist <youtube-URL> [name]
   minitone --version · --help
@@ -126,6 +131,12 @@ Requires: mpv, yt-dlp (for YouTube); Apple Music needs a subscription and
 `)
 			return
 		}
+	}
+
+	// Control subcommands talk to an already-running instance over its Unix
+	// socket; they never start the TUI.
+	if isCtlCommand(os.Args[1]) {
+		os.Exit(runControl(os.Args[1:]))
 	}
 
 	a := app.New()

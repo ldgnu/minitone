@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/ldgnu/minitone/internal/config"
+	"github.com/ldgnu/minitone/internal/ctl"
 	"github.com/ldgnu/minitone/internal/discover"
 	"github.com/ldgnu/minitone/internal/eq"
 	"github.com/ldgnu/minitone/internal/logfile"
@@ -46,6 +47,17 @@ type App struct {
 	model        ui.Model
 	mpris        *mpris.Service
 	closed       bool
+
+	// ctlServer is the Unix-socket control endpoint, so a shell or an
+	// assistant can drive this instance. ctlDone is closed on shutdown so a
+	// request waiting for the UI loop is answered instead of hanging.
+	ctlServer *ctl.Server
+	ctlDone   chan struct{}
+	ctlOnce   sync.Once
+	// ctlMu guards ctlServer/ctlStopped: the socket is bound from its own
+	// goroutine while Run may already be shutting down.
+	ctlMu      sync.Mutex
+	ctlStopped bool
 }
 
 // New wires every collaborator together.
@@ -308,7 +320,6 @@ func New() *App {
 			}
 			return ap.Collection(ctx, kind, id)
 		},
-
 		Autoplay: cfg.Autoplay,
 		AutoplayTracks: func(ctx context.Context, source models.SourceType, artist string, limit int) ([]models.Song, error) {
 			switch source {
@@ -351,6 +362,7 @@ func New() *App {
 		sm:           sm,
 		model:        m,
 		mpris:        mprisSvc,
+		ctlDone:      make(chan struct{}),
 	}
 }
 
@@ -394,9 +406,14 @@ func refreshStalePlaylists(playls *store.Playlists, yt *youtube.Client, maxAge t
 
 // Run starts the TUI and guarantees every resource is released.
 func (a *App) Run() error {
-	program := tea.NewProgram(a.model, tea.WithAltScreen())
+	program := tea.NewProgram(ui.NewCtlProgram(a.model), tea.WithAltScreen())
+	// The control socket comes up with the UI and goes away with it: the two
+	// are one process, so advertising a socket without a loop to answer it (or
+	// the other way around) would only confuse callers.
+	go a.serveControl(program)
 	_, err := program.Run()
 
+	a.closeControl()
 	a.shutdown()
 	return err
 }
@@ -414,6 +431,7 @@ func (a *App) shutdown() {
 	if a.sm != nil {
 		a.sm.Cancel()
 	}
+	a.closeControl()
 	a.model.SaveSessionNow()
 	if a.player != nil {
 		a.player.Close()
