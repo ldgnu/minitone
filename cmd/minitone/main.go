@@ -134,9 +134,10 @@ Requires: mpv, yt-dlp (for YouTube); Apple Music needs a subscription and
 	}
 
 	// Control subcommands talk to an already-running instance over its Unix
-	// socket; they never start the TUI.
-	if isCtlCommand(os.Args[1]) {
-		os.Exit(runControl(os.Args[1:]))
+	// socket; they never start the TUI. With no subcommand at all this hands
+	// back false and the player starts.
+	if args, ok := ctlArgs(os.Args[1:]); ok {
+		os.Exit(runControl(args))
 	}
 
 	a := app.New()
@@ -148,4 +149,14 @@ Requires: mpv, yt-dlp (for YouTube); Apple Music needs a subscription and
 
 func joinArgs(args []string) string {
 	return strings.Join(args, " ")
+}
+
+// ctlArgs reports whether args (argv without the program name) names a control
+// subcommand, and returns the arguments runControl should see when it does.
+// It never touches argv[0], so an empty argv is simply "start the player".
+func ctlArgs(args []string) ([]string, bool) {
+	if len(args) == 0 || !isCtlCommand(args[0]) {
+		return nil, false
+	}
+	return args, true
 }
