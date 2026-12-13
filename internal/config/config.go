@@ -45,6 +45,10 @@ type Config struct {
 	// (72x20). Ctrl+B still collapses/expands it.
 	BigPlayer bool `json:"big_player"`
 
+	// Autoplay keeps the queue going when it runs out: it asks the current
+	// source for tracks by the same artist in the background. Default true.
+	Autoplay bool `json:"autoplay"`
+
 	// EQ is the 10-band equalizer. Bands are dB in -12..12; a named preset
 	// supplies the curve unless custom bands were saved.
 	EQPreset string    `json:"eq_preset"`
@@ -93,6 +97,7 @@ func Load() *Config {
 		DefaultSource:    "apple",
 		SearchDebounceMs: 300,
 		BigPlayer:        true,
+		Autoplay:         true,
 		EQPreset:         "flat",
 		AppleMusic:       true,
 	}

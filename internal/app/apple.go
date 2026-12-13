@@ -245,6 +245,15 @@ func (a *appleSource) GroupsContext(ctx context.Context, term string) (apple.Gro
 	return c.GroupsContext(ctx, term)
 }
 
+// Autoplay asks Apple for playable tracks to keep the queue going.
+func (a *appleSource) Autoplay(ctx context.Context, artist string, limit int) ([]models.Song, error) {
+	c, err := a.clientOrWait(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.Autoplay(ctx, artist, limit)
+}
+
 // Collection lists the tracks of an album or playlist.
 func (a *appleSource) Collection(ctx context.Context, kind, id string) ([]models.Song, error) {
 	c, err := a.clientOrWait(ctx)

@@ -292,6 +292,72 @@ func (c *Client) SearchContext(ctx context.Context, term string, limit int) ([]m
 	return songs, nil
 }
 
+// Autoplay returns up to limit playable songs for the end of the queue.
+//
+// It prefers the account's recommendations (albums and playlists) and expands
+// the first few into their tracks; when that is empty it searches the catalogue
+// for the current artist. Both endpoints already existed for the browse panel,
+// so this is only a policy on top of them.
+func (c *Client) Autoplay(ctx context.Context, artist string, limit int) ([]models.Song, error) {
+	if limit <= 0 {
+		limit = 8
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	var out []models.Song
+	var firstErr error
+	picks, err := c.recommendations()
+	if err != nil && firstErr == nil {
+		firstErr = err
+	}
+	opened := 0
+	for _, p := range picks {
+		if len(out) >= limit || opened >= 3 {
+			break
+		}
+		if p.Kind != "album" && p.Kind != "playlist" {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		opened++
+		tracks, err := c.Collection(ctx, p.Kind, p.SourceID)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		for _, s := range tracks {
+			if s.Kind != "" && s.Kind != "song" {
+				continue
+			}
+			out = append(out, s)
+			if len(out) >= limit {
+				break
+			}
+		}
+	}
+
+	if len(out) == 0 && artist != "" {
+		songs, err := c.SearchContext(ctx, artist, limit)
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+		out = songs
+	}
+	if len(out) == 0 && firstErr != nil {
+		return nil, firstErr
+	}
+	if out == nil {
+		out = []models.Song{}
+	}
+	return out, nil
+}
+
 // GroupsContext is the browse panel's one call: catalogue search for the term,
 // the account's liked songs and Apple's new-music picks.
 //

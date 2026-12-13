@@ -309,6 +309,29 @@ func New() *App {
 			return ap.Collection(ctx, kind, id)
 		},
 
+		Autoplay: cfg.Autoplay,
+		AutoplayTracks: func(ctx context.Context, source models.SourceType, artist string, limit int) ([]models.Song, error) {
+			switch source {
+			case models.SourceApple:
+				if ap == nil {
+					return nil, nil
+				}
+				return ap.Autoplay(ctx, artist, limit)
+			case models.SourceYouTube:
+				return yt.SearchContext(ctx, artist, limit)
+			case models.SourceRadio:
+				return radio.SearchContext(ctx, artist, limit)
+			case models.SourceNavidrome:
+				if nd == nil {
+					return nil, nil
+				}
+				return nd.SearchContext(ctx, artist, limit)
+			case models.SourceLocal:
+				return ls.SearchContext(ctx, artist, limit)
+			}
+			return nil, nil
+		},
+
 		// playerctl/MPRIS Next & Previous feed the same queue advance as n/p.
 		MprisNextCh: mprisNextCh,
 		MprisPrevCh: mprisPrevCh,

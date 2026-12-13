@@ -138,3 +138,26 @@ func TestLoadExplicitAllDefaultSource(t *testing.T) {
 		t.Fatalf("explicit all = %q", got)
 	}
 }
+
+func TestAutoplayDefaultsOn(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if !Load().Autoplay {
+		t.Fatal("autoplay should default to true")
+	}
+}
+
+func TestAutoplayExplicitOff(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".config", "minitone", "config.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"autoplay":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if Load().Autoplay {
+		t.Fatal("an explicit autoplay:false must win over the default")
+	}
+}
