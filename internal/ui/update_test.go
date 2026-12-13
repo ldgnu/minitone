@@ -52,9 +52,9 @@ func key(s string) tea.KeyMsg {
 var ctrlKeys = map[string]tea.KeyType{
 	"a": tea.KeyCtrlA, "c": tea.KeyCtrlC, "f": tea.KeyCtrlF, "h": tea.KeyCtrlH,
 	"j": tea.KeyCtrlJ, "k": tea.KeyCtrlK, "l": tea.KeyCtrlL, "n": tea.KeyCtrlN,
-	"p": tea.KeyCtrlP, "r": tea.KeyCtrlR, "s": tea.KeyCtrlS, "t": tea.KeyCtrlT,
-	"u": tea.KeyCtrlU, "v": tea.KeyCtrlV, "d": tea.KeyCtrlD, "b": tea.KeyCtrlB,
-	"x": tea.KeyCtrlX, "g": tea.KeyCtrlG,
+	"o": tea.KeyCtrlO, "p": tea.KeyCtrlP, "r": tea.KeyCtrlR, "s": tea.KeyCtrlS,
+	"t": tea.KeyCtrlT, "u": tea.KeyCtrlU, "v": tea.KeyCtrlV, "y": tea.KeyCtrlY,
+	"d": tea.KeyCtrlD, "b": tea.KeyCtrlB, "x": tea.KeyCtrlX, "g": tea.KeyCtrlG,
 }
 
 // press sends a key and returns the updated model.
@@ -236,156 +236,84 @@ func TestSpaceIsTypedNotPlayed(t *testing.T) {
 	}
 }
 
-// Regression: j/k/t/f used to be swallowed by the search box in *both* modes,
-// and f used to be documented as "favorite" while doing nothing.
-func TestListFocusActions(t *testing.T) {
-	items := []models.Song{song("one"), song("two"), song("three")}
+// Letters in list focus are text now: they focus the filter, insert the rune
+// and never touch the selected row. q and g/G are the documented exceptions.
+func TestLettersAreTextInListFocus(t *testing.T) {
+	for _, key := range []string{"a", "A", "f", "i", "d", "c", "j", "k", "s", "v"} {
+		m := results(newTestModel(t, 100, 30), "", song("one"), song("two"))
+		m.queue.Add(song("one"))
+		queueLen, favsLen := m.queue.Len(), m.favs.Len()
+		before := m.tabPos
 
-	t.Run("j/k navigate", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.tabPos = 0
-		m = press(t, m, "j")
-		if m.tabPos != 1 {
-			t.Fatalf("j: cursor %d", m.tabPos)
+		m = press(t, m, key)
+		if m.focus != FocusSearch {
+			t.Errorf("%q did not move the focus to the filter: %v", key, m.focus)
 		}
-		m = press(t, m, "j")
-		if m.tabPos != 2 {
-			t.Fatalf("jj: cursor %d", m.tabPos)
+		if !strings.HasSuffix(m.search.query, key) {
+			t.Errorf("%q did not type: %q", key, m.search.query)
 		}
-		m = press(t, m, "k")
-		if m.tabPos != 1 {
-			t.Fatalf("k: cursor %d", m.tabPos)
+		if m.queue.Len() != queueLen {
+			t.Errorf("%q changed the queue: %d -> %d", key, queueLen, m.queue.Len())
 		}
-	})
-
-	t.Run("a enqueues the selection", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.tabPos = 1
-		m = press(t, m, "a")
-		if m.queue.Len() != 1 {
-			t.Fatalf("queue len %d", m.queue.Len())
+		if m.favs.Len() != favsLen {
+			t.Errorf("%q changed favorites: %d -> %d", key, favsLen, m.favs.Len())
 		}
-		if got := m.queue.Items()[0].Song.Title; got != "two" {
-			t.Fatalf("queued %q", got)
+		if m.tabPos != before {
+			t.Errorf("%q moved the cursor: %d -> %d", key, before, m.tabPos)
 		}
-	})
-
-	t.Run("A enqueues everything", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m = press(t, m, "A")
-		if m.queue.Len() != 3 {
-			t.Fatalf("queue len %d", m.queue.Len())
+		if m.panel != PanelNone {
+			t.Errorf("%q opened panel %v", key, m.panel)
 		}
-		// A second press must not duplicate.
-		m = press(t, m, "A")
-		if m.queue.Len() != 3 {
-			t.Fatalf("duplicates added: len %d", m.queue.Len())
-		}
-	})
-
-	t.Run("f toggles favorite", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m = press(t, m, "f")
-		if m.favs.Len() != 1 {
-			t.Fatalf("favs %d", m.favs.Len())
-		}
-		m = press(t, m, "f")
-		if m.favs.Len() != 0 {
-			t.Fatalf("toggle failed: favs %d", m.favs.Len())
-		}
-	})
-
-	t.Run("i opens details", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m = press(t, m, "i")
-		if m.panel != PanelDetails {
-			t.Fatalf("panel %v", m.panel)
-		}
-		if m.details.Title != "one" {
-			t.Fatalf("details %q", m.details.Title)
-		}
-	})
-
-	t.Run("n and p step the queue", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.queue.Add(items[0])
-		m.queue.Add(items[1])
-		m.queue.Add(items[2])
-		m.queue.SetCursor(0)
-
-		if cmd := m.playNext(); cmd == nil {
-			t.Fatal("playNext returned no command")
-		}
-		if cur := m.queue.Cursor(); cur != 1 {
-			t.Fatalf("cursor %d", cur)
-		}
-		m.playPrev()
-		if cur := m.queue.Cursor(); cur != 0 {
-			t.Fatalf("prev cursor %d", cur)
-		}
-	})
-
-	t.Run("X clears the queue after confirming", func(t *testing.T) {
-		// cliamp's c is pause, so clearing moved to a deliberate chord, and
-		// the chord itself asks for a second press.
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.queue.Add(items[0])
-		m = press(t, m, "X")
-		if m.queue.Len() != 1 {
-			t.Fatalf("first X must not clear: len %d", m.queue.Len())
-		}
-		if m.confirm.kind != confirmClearQueue {
-			t.Fatalf("first X did not arm the confirmation: %+v", m.confirm)
-		}
-		m = press(t, m, "X")
-		if m.queue.Len() != 0 {
-			t.Fatalf("second X must clear: len %d", m.queue.Len())
-		}
-		if m.confirm.kind != confirmNone {
-			t.Fatal("the confirmation survived the execution")
-		}
-	})
-
-	t.Run("esc cancels clearing", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.queue.Add(items[0])
-		m = press(t, m, "X")
-		m = press(t, m, "esc")
-		if m.confirm.kind != confirmNone {
-			t.Fatal("esc did not cancel the confirmation")
-		}
-		if m.queue.Len() != 1 {
-			t.Fatalf("esc cleared the queue: len %d", m.queue.Len())
-		}
-	})
-
-	t.Run("expired confirmation does not execute", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.queue.Add(items[0])
-		m = press(t, m, "X")
-		m.confirm.at = time.Now().Add(-confirmTTL - time.Second)
-		m = press(t, m, "X")
-		if m.queue.Len() != 1 {
-			t.Fatalf("an expired X cleared the queue: len %d", m.queue.Len())
-		}
-		if m.confirm.kind != confirmClearQueue {
-			t.Fatal("the new press should arm a fresh confirmation")
-		}
-	})
-
-	t.Run("c pauses like cliamp", func(t *testing.T) {
-		m := results(newTestModel(t, 100, 30), "x", items...)
-		m.player = nil
-		// No player in tests: the key must be consumed, not typed.
-		before := m.search.query
-		m = press(t, m, "c")
-		if m.search.query != before {
-			t.Fatalf("c typed %q instead of pausing", m.search.query)
-		}
-	})
+	}
 }
 
-func TestJKMovesTheQueueItem(t *testing.T) {
+// The main-list chords do the row actions that used to be single letters.
+func TestRowActionChords(t *testing.T) {
+	m := results(newTestModel(t, 100, 30), "x", song("one"), song("two"))
+	m.tabPos = 1
+	m = press(t, m, "ctrl+n")
+	if m.queue.Len() != 1 || m.queue.Items()[0].Song.Title != "two" {
+		t.Fatalf("ctrl+n queue = %+v", m.queue.Items())
+	}
+
+	m = results(newTestModel(t, 100, 30), "x", song("one"))
+	m.focus = FocusList
+	m = press(t, m, "*")
+	if m.favs.Len() != 1 {
+		t.Fatalf("* did not favorite: %d", m.favs.Len())
+	}
+
+	// Delete on the queue arms the usual confirmation.
+	m = results(newTestModel(t, 100, 30), "x", song("one"))
+	m.queue.Add(song("one"))
+	m.tab = tabQueue
+	m.focus = FocusList
+	m = press(t, m, "ctrl+d")
+	if m.confirm.kind != confirmRemoveQueueItem || m.queue.Len() != 1 {
+		t.Fatalf("ctrl+d did not arm the confirmation: %+v len %d", m.confirm, m.queue.Len())
+	}
+	m = press(t, m, "ctrl+d")
+	if m.queue.Len() != 0 {
+		t.Fatalf("second ctrl+d did not remove: len %d", m.queue.Len())
+	}
+}
+
+func TestGridCommandToggle(t *testing.T) {
+	m := newTestModel(t, 100, 28)
+	m.tab = tabAlbums
+	m.focus = FocusList
+	m.apple.groups = AppleGroups{Albums: []models.Song{{Kind: "album", Title: "One"}}}
+	m.runAction(actToggleGrid)
+	if !m.grid {
+		t.Fatal("the grid command did not enable the grid")
+	}
+	m.runAction(actToggleGrid)
+	if m.grid {
+		t.Fatal("the grid command did not return to rows")
+	}
+}
+
+func TestQueueMoveCommand(t *testing.T) {
 	m := results(newTestModel(t, 100, 30), "x", song("a"))
 	m.queue.Add(song("a"))
 	m.queue.Add(song("b"))
@@ -393,40 +321,32 @@ func TestJKMovesTheQueueItem(t *testing.T) {
 	m.queue.SetCursor(1)
 
 	before := m.queue.Cursor()
-	m = press(t, m, "J")
+	m.runAction(actMoveUp)
 	if m.queue.Cursor() != before-1 {
-		t.Fatalf("J should move the playing item up: %d -> %d", before, m.queue.Cursor())
+		t.Fatalf("move-up should move the playing item: %d -> %d", before, m.queue.Cursor())
 	}
-	m = press(t, m, "K")
+	m.runAction(actMoveDown)
 	if m.queue.Cursor() != before {
-		t.Fatalf("K should move it back: %d", m.queue.Cursor())
+		t.Fatalf("move-down should move it back: %d", m.queue.Cursor())
 	}
 }
 
-// Typing a letter that is *also* an action must fall back to search mode,
-// so search terms containing "a", "s" or "d" still work.
+// A letter is always text, even one that used to be a shortcut.
 func TestTypingFallsBackToSearch(t *testing.T) {
-	// A printable key that is not a shortcut returns to typing, so a search
-	// term can contain characters that are also actions in list focus.
 	m := results(newTestModel(t, 100, 30), "lofi", song("a"))
 	m.queue.Add(song("a"))
 
 	m = press(t, m, "w")
-	if m.focus != FocusSearch {
-		t.Fatalf("focus %v", m.focus)
-	}
-	if !strings.HasSuffix(m.search.query, "w") {
-		t.Fatalf("query %q", m.search.query)
+	if m.focus != FocusSearch || !strings.HasSuffix(m.search.query, "w") {
+		t.Fatalf("w: focus %v query %q", m.focus, m.search.query)
 	}
 
-	// A key that *is* a shortcut acts instead of typing.
-	m2 := results(newTestModel(t, 100, 30), "lofi", song("a"))
-	m2 = press(t, m2, "s")
-	if m2.focus != FocusList {
-		t.Fatal("s is the stop shortcut in list focus")
-	}
-	if !strings.Contains(m2.notice.text, "stopped") {
-		t.Fatalf("notice %q", m2.notice.text)
+	for _, key := range []string{"s", "d", "a", "f"} {
+		before := m.search.query
+		m = press(t, m, key)
+		if m.focus != FocusSearch || m.search.query != before+key {
+			t.Fatalf("%q: focus %v query %q", key, m.focus, m.search.query)
+		}
 	}
 }
 
@@ -490,32 +410,32 @@ func TestQueuePanelKeys(t *testing.T) {
 	m.tab = tabQueue
 	m.focus = FocusList
 
-	m = press(t, m, "j")
+	m = press(t, m, "down")
 	if m.queue.Cursor() != 2 {
-		t.Fatalf("j in the queue moves its cursor: %d", m.queue.Cursor())
+		t.Fatalf("down in the queue moves its cursor: %d", m.queue.Cursor())
 	}
 
-	m = press(t, m, "J")
+	m.runAction(actMoveUp)
 	if m.queue.Cursor() != 1 {
-		t.Fatalf("J moves the item and the cursor follows it: %d", m.queue.Cursor())
+		t.Fatalf("move-up moves the item and the cursor follows it: %d", m.queue.Cursor())
 	}
 
-	m = press(t, m, "d")
+	m = press(t, m, "ctrl+d")
 	if m.queue.Len() != 3 {
-		t.Fatalf("first d must only arm: len %d", m.queue.Len())
+		t.Fatalf("first ctrl+d must only arm: len %d", m.queue.Len())
 	}
-	m = press(t, m, "d")
+	m = press(t, m, "ctrl+d")
 	if m.queue.Len() != 2 {
-		t.Fatalf("second d should remove: len %d", m.queue.Len())
+		t.Fatalf("second ctrl+d should remove: len %d", m.queue.Len())
 	}
 
-	m = press(t, m, "X")
+	m.runAction(actClearQueue)
 	if m.queue.Len() != 2 {
-		t.Fatalf("first X must only arm: len %d", m.queue.Len())
+		t.Fatalf("the clear command must only arm: len %d", m.queue.Len())
 	}
-	m = press(t, m, "X")
+	m = press(t, m, "ctrl+d")
 	if m.queue.Len() != 0 {
-		t.Fatalf("second X should clear: len %d", m.queue.Len())
+		t.Fatalf("the confirmation should clear: len %d", m.queue.Len())
 	}
 }
 
@@ -530,19 +450,19 @@ func TestFavoritesPanelKeys(t *testing.T) {
 	m.search.query = ""
 	m.search.term = ""
 
-	m = press(t, m, "a")
+	m = press(t, m, "ctrl+n")
 	if m.queue.Len() != 1 {
-		t.Fatalf("a should enqueue the selection: %d", m.queue.Len())
+		t.Fatalf("ctrl+n should enqueue the selection: %d", m.queue.Len())
 	}
 
-	m = press(t, m, "A")
+	m.runAction(actEnqueueAll)
 	if m.queue.Len() != 2 {
-		t.Fatalf("A should enqueue all: %d", m.queue.Len())
+		t.Fatalf("enqueue-all should add the rest: %d", m.queue.Len())
 	}
 
-	m = press(t, m, "d")
+	m = press(t, m, "ctrl+d")
 	if m.favs.Len() != 1 {
-		t.Fatalf("d should remove a favorite: %d", m.favs.Len())
+		t.Fatalf("ctrl+d should remove a favorite: %d", m.favs.Len())
 	}
 }
 
@@ -612,7 +532,7 @@ func TestStopDoesNotAdvanceTheQueue(t *testing.T) {
 	m.queue.SetCursor(0)
 	before := m.queue.Cursor()
 
-	m = press(t, m, "s")
+	m.runAction(actStop)
 
 	if m.queue.Cursor() != before {
 		t.Fatalf("stop moved the queue cursor: %d -> %d", before, m.queue.Cursor())
@@ -900,10 +820,10 @@ func TestPanelReturnsFocus(t *testing.T) {
 		if m.tab != tabAll {
 			t.Fatalf("1 brings the list back, got %v", m.tab)
 		}
-		// And a single-key action still acts.
-		m = press(t, m, "n")
+		// And a transport key still acts without moving the focus.
+		m = press(t, m, ">")
 		if m.focus != FocusList {
-			t.Fatal("n must act, not type")
+			t.Fatal("> must act, not type")
 		}
 	})
 
@@ -968,7 +888,7 @@ func TestFocusSurvivesEnqueueOpenClose(t *testing.T) {
 	if m.focus != FocusList {
 		t.Fatalf("down must enter the results list: %v", m.focus)
 	}
-	m = press(t, m, "a")
+	m = press(t, m, "ctrl+n")
 	if m.queue.Len() != 1 {
 		t.Fatalf("queue %d", m.queue.Len())
 	}
@@ -988,23 +908,25 @@ func TestFocusSurvivesEnqueueOpenClose(t *testing.T) {
 		t.Fatalf("focus after close = %v, want list", m.focus)
 	}
 
-	// The decisive check: n must advance, not type.
+	// The decisive check: transport still advances without changing focus.
 	before := m.search.query
-	m = press(t, m, "n")
+	m = press(t, m, ">")
 	if m.search.query != before {
-		t.Fatalf("n typed %q into the query", m.search.query)
+		t.Fatalf("> typed %q into the query", m.search.query)
+	}
+	if m.focus != FocusList {
+		t.Fatalf("focus after transport = %v", m.focus)
 	}
 }
 
-func TestEmptySelectionDoesNotChangeFocus(t *testing.T) {
+func TestLettersFocusSearchEvenWithoutSelection(t *testing.T) {
 	for _, key := range []string{"a", "A", "f", "i", "d", "c"} {
 		m := results(newTestModel(t, 100, 30), "", nil...) // no results at all
 		m.search.term = ""
 		m.focus = FocusList
-		before := m.focus
 		m = press(t, m, key)
-		if m.focus != before {
-			t.Errorf("%q moved the focus from %v to %v", key, before, m.focus)
+		if m.focus != FocusSearch || !strings.HasSuffix(m.search.query, key) {
+			t.Errorf("%q: focus %v query %q", key, m.focus, m.search.query)
 		}
 	}
 }
@@ -1112,7 +1034,7 @@ func TestNextAtEndExplainsItself(t *testing.T) {
 	m.queue.Add(song("a"))
 	m.queue.SetCursor(0)
 
-	m = press(t, m, "n") // the only track: we are already at the end
+	m = press(t, m, ">") // the only track: we are already at the end
 	if m.notice.text == "" {
 		t.Fatal("n at the end of the queue must explain itself")
 	}
@@ -1128,7 +1050,7 @@ func TestPrevAtStartReplaysAndRestarts(t *testing.T) {
 	m.queue.Add(song("b"))
 	m.queue.SetCursor(0)
 
-	m = press(t, m, "p")
+	m = press(t, m, "<")
 	if m.playToken == 0 {
 		t.Fatal("p at the start of the queue should still act (replay / restart)")
 	}
@@ -1141,7 +1063,7 @@ func TestPrevAtStartReplaysAndRestarts(t *testing.T) {
 	m2.queue.SetCursor(1)
 
 	tokenBefore := m2.playToken
-	m2 = press(t, m2, "p")
+	m2 = press(t, m2, "<")
 	if m2.playToken != tokenBefore {
 		t.Fatal("p deep into a track must restart it, not change tracks")
 	}

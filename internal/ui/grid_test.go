@@ -48,19 +48,19 @@ func TestGridToggleOnlyInCatalogTabs(t *testing.T) {
 	m.focus = FocusList
 	m.apple.groups = AppleGroups{Albums: []models.Song{{Kind: "album", Title: "One"}}}
 
-	m = press(t, m, "v")
+	m.runAction(actToggleGrid)
 	if !m.grid {
-		t.Fatal("v did not enable the cover grid on Albums")
+		t.Fatal("the grid command did not enable the cover grid on Albums")
 	}
-	m = press(t, m, "v")
+	m.runAction(actToggleGrid)
 	if m.grid {
-		t.Fatal("v did not return to rows")
+		t.Fatal("the grid command did not return to rows")
 	}
 
 	// Leaving the catalogue tabs resets the mode.
-	m = press(t, m, "v")
+	m.runAction(actToggleGrid)
 	m.switchTab(tabQueue)
-	m = press(t, m, "v")
+	m.runAction(actToggleGrid)
 	if m.grid {
 		t.Fatal("the grid is still on outside the catalogue tabs")
 	}

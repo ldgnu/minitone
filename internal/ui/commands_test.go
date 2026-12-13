@@ -28,7 +28,7 @@ func TestCommandCatalogCoversEveryAction(t *testing.T) {
 		actClearQueue, actMoveUp, actMoveDown,
 		actVolumeUp, actVolumeDown, actMute,
 		actSeekFwd, actSeekBack, actSeekFwd30, actSeekBack30,
-		actCycleTheme, actCycleRepeat, actToggleShuffle, actToggleVideo,
+		actCycleTheme, actCycleRepeat, actToggleShuffle, actToggleVideo, actToggleGrid,
 		actQueue, actFavorites, actHistory, actLibrary, actPlaylists,
 		actHelp, actHelpKey, actRescan, actApple, actPlayer,
 		actSources, actEQ, actQuit,

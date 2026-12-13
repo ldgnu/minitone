@@ -234,7 +234,7 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		m.focus = FocusList
 		m.confirm = confirmState{
 			kind: confirmClearQueue,
-			key:  m.keys.ClearQueue.key,
+			key:  m.keys.DeleteChord.key,
 			text: "vaciar la cola (5 temas)",
 			at:   time.Now(),
 		}

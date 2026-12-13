@@ -181,26 +181,31 @@ func TestStaleShelfAnswerIsDropped(t *testing.T) {
 	}
 }
 
-// The controller of the whole thing: one keystroke, one meaning.
-func TestTransportLettersWorkFromTheList(t *testing.T) {
+// Transport is punctuation now; a letter is search text.
+func TestTransportPunctuationWorksFromTheList(t *testing.T) {
 	m := newTestModel(t, 100, 30)
 	m.queue.Add(song("a"))
 	m.queue.Add(song("b"))
 	m.focus = FocusList
 
-	// b is next: the queue moves, the query does not.
-	m = press(t, m, "b")
+	m = press(t, m, ">")
 	if m.search.query != "" {
-		t.Fatalf("b typed into the filter: %q", m.search.query)
+		t.Fatalf("> typed into the filter: %q", m.search.query)
 	}
 	if cur := m.queue.Cursor(); cur == 0 {
-		t.Fatalf("b should step to the next track, cursor %d", cur)
+		t.Fatalf("> should step to the next track, cursor %d", cur)
+	}
+	m = press(t, m, "<")
+	if cur := m.queue.Cursor(); cur != 0 {
+		t.Fatalf("< should step back, cursor %d", cur)
 	}
 
-	// z is previous.
-	m = press(t, m, "z")
+	m = press(t, m, "b")
+	if m.search.query != "b" {
+		t.Fatalf("b should type, query %q", m.search.query)
+	}
 	if cur := m.queue.Cursor(); cur != 0 {
-		t.Fatalf("z should step back, cursor %d", cur)
+		t.Fatalf("b moved the queue cursor to %d", cur)
 	}
 }
 

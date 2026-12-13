@@ -111,7 +111,7 @@ func TestTransportKeysAreDocumented(t *testing.T) {
 	// The list footer is the contextual action bar now; the transport keys are
 	// documented in the help modal, which must keep every one of them.
 	search := Screenshot("search", 100, 28, "terminal")
-	for _, want := range []string{"enter reproducir", "f favorito"} {
+	for _, want := range []string{"enter reproducir", "ctrl+n encolar", "* favorito"} {
 		if !strings.Contains(search, want) {
 			t.Fatalf("list action bar missing %q:\n%s", want, search)
 		}

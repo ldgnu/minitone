@@ -54,35 +54,36 @@ func (c command) primary() action {
 func (k KeyMap) commandCatalog() []command {
 	return []command{
 		// ── reproducir ──
-		{[]action{actPause}, k.Space.key, "space / x / c", "play/pausa", groupPlayback},
-		{[]action{actPrev}, k.PrevKey.key, "p / z", "anterior", groupPlayback},
-		{[]action{actNext}, k.NextKey.key, "n / b", "siguiente", groupPlayback},
+		{[]action{actPause}, k.Space.key, "space", "play/pausa", groupPlayback},
+		{[]action{actPrev}, "", "< / ,", "anterior", groupPlayback},
+		{[]action{actNext}, "", "> / .", "siguiente", groupPlayback},
 		{[]action{actSeekBack}, k.Left.key, "", "seek ±5s", groupPlayback},
 		{[]action{actSeekFwd}, k.Right.key, "", "seek ±5s", groupPlayback},
 		{[]action{actSeekBack30}, k.SeekBack30.key, "shift+←", "seek ±30s", groupPlayback},
 		{[]action{actSeekFwd30}, k.SeekFwd30.key, "shift+→", "seek ±30s", groupPlayback},
 		{[]action{actVolumeUp}, k.Plus.key, "", "volumen +", groupPlayback},
 		{[]action{actVolumeDown}, k.Minus.key, "", "volumen -", groupPlayback},
-		{[]action{actMute}, k.Mute.key, "m / \\", "mute", groupPlayback},
-		{[]action{actStop}, k.Stop.key, "s / v", "stop", groupPlayback},
+		{[]action{actMute}, "\\", "\\", "mute", groupPlayback},
+		{[]action{actStop}, "", "", "stop", groupPlayback},
 		{[]action{actCycleRepeat}, k.Repeat.key, "", "repeat off → all → one", groupPlayback},
 		{[]action{actToggleShuffle}, k.Shuffle.key, "", "shuffle", groupPlayback},
 
 		// ── navegar ──
 		{[]action{actPlay}, k.Enter.key, "", "abrir un disco o playlist · reproducir un tema", groupNavigate},
-		{[]action{actEnqueue}, k.Enqueue.key, "", "agregar a la cola", groupNavigate},
-		{[]action{actEnqueueAll}, k.EnqueueAll.key, "", "agregar todo lo de la lista", groupNavigate},
-		{[]action{actQueueNext}, k.QueueNext.key, "", "siguiente", groupNavigate},
-		{[]action{actQueueLast}, k.QueueLast.key, "", "al final", groupNavigate},
-		{[]action{actGoAlbum}, k.Album.key, "", "ir al disco del tema", groupNavigate},
-		{[]action{actGoArtist}, k.Artist.key, "", "ir al artista del tema", groupNavigate},
-		{[]action{actFavorite}, k.Favorite.key, "", "marcar/desmarcar favorito", groupNavigate},
-		{[]action{actDetails}, k.Details.key, "", "detalles del tema", groupNavigate},
-		{[]action{actDelete}, k.Delete.key, "", "sacar el tema de la lista actual", groupNavigate},
-		{[]action{actClearQueue}, k.ClearQueue.key, "", "vaciar la cola (a propósito)", groupNavigate},
-		{[]action{actMoveUp}, k.MoveUp.key, "", "mover en la cola (arriba)", groupNavigate},
-		{[]action{actMoveDown}, k.MoveDown.key, "", "mover en la cola (abajo)", groupNavigate},
+		{[]action{actEnqueue}, k.EnqueueChord.key, "", "agregar a la cola", groupNavigate},
+		{[]action{actEnqueueAll}, "", "", "agregar todo lo de la lista", groupNavigate},
+		{[]action{actQueueNext}, "", "", "siguiente", groupNavigate},
+		{[]action{actQueueLast}, "", "", "al final", groupNavigate},
+		{[]action{actGoAlbum}, k.AlbumChord.key, "", "ir al disco del tema", groupNavigate},
+		{[]action{actGoArtist}, k.ArtistChord.key, "", "ir al artista del tema", groupNavigate},
+		{[]action{actFavorite}, k.FavoriteMark.key, "", "marcar/desmarcar favorito", groupNavigate},
+		{[]action{actDetails}, "", "", "detalles del tema", groupNavigate},
+		{[]action{actDelete}, k.DeleteChord.key, "", "sacar el tema de la lista actual", groupNavigate},
+		{[]action{actClearQueue}, "", "", "vaciar la cola (a propósito)", groupNavigate},
+		{[]action{actMoveUp}, "", "", "mover en la cola (arriba)", groupNavigate},
+		{[]action{actMoveDown}, "", "", "mover en la cola (abajo)", groupNavigate},
 		{[]action{actPlayer}, k.Player.key, "ctrl+b / ctrl+x", "player grande + espectro", groupNavigate},
+		{[]action{actToggleGrid}, "", "", "grilla de carátulas", groupNavigate},
 
 		// ── fuentes y listas ──
 		{[]action{actQueue}, k.Queue.key, "", "Cola", groupSources},
@@ -231,6 +232,8 @@ func (m Model) commandApplies(c command) bool {
 		return m.libraryScanner != nil
 	case actPlaylists:
 		return m.playls != nil && m.playls.Len() > 0
+	case actToggleGrid:
+		return m.tabIsCatalog() && m.apple.open == nil
 	}
 	return true
 }
@@ -273,7 +276,7 @@ func (m *Model) runAction(a action) tea.Cmd {
 			m.removeFromTab()
 		}
 	case actClearQueue:
-		m.requestClearQueue()
+		m.requestClearQueueWith(m.keys.DeleteChord.key)
 	case actMoveUp:
 		m.moveQueueItem(-1)
 	case actMoveDown:
@@ -308,6 +311,10 @@ func (m *Model) runAction(a action) tea.Cmd {
 		m.toggleShuffle()
 	case actToggleVideo:
 		m.toggleVideo()
+	case actToggleGrid:
+		if m.tabIsCatalog() && m.apple.open == nil {
+			m.grid = !m.grid
+		}
 	case actQueue:
 		return m.switchTab(tabQueue)
 	case actFavorites:

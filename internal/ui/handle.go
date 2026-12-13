@@ -101,6 +101,13 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
+	// In the main list a letter is always text: it focuses the filter and
+	// inserts the rune, so typing can never delete or enqueue a row. q and g/G
+	// are the documented exceptions and have already been handled above.
+	if m.focus == FocusList && isLetterKey(key) && key != "g" && key != "G" {
+		return m, m.handleSearchKey(key)
+	}
+
 	if m.focus == FocusList {
 		return m.handleListKey(key)
 	}
@@ -172,6 +179,9 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		return true, m.openPanelCmd(PanelLibrary), false
 	case actPlaylists:
 		return true, m.openPanelCmd(PanelPlaylists), false
+	case actEnqueue, actDelete, actGoAlbum, actGoArtist, actFavorite:
+		// The row actions that moved to chords when letters became text.
+		return true, m.runAction(k.resolve(key)), false
 	case actHelp, actHelpKey:
 		// "?" must not be swallowed by the search box: it is the help key that
 		// works in every terminal (ctrl+/ is not reported by all of them).
@@ -487,7 +497,7 @@ func (m Model) handleListKey(key string) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		case actClearQueue:
-			m.requestClearQueue()
+			m.requestClearQueueWith(m.keys.DeleteChord.key)
 			return m, nil
 		case actMoveUp:
 			m.moveQueueItem(-1)

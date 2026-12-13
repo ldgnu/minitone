@@ -40,6 +40,7 @@ const (
 	actCycleRepeat   action = "repeat"
 	actToggleShuffle action = "shuffle"
 	actToggleVideo   action = "video"
+	actToggleGrid    action = "grid"
 	actQueue         action = "queue"
 	actFavorites     action = "favorites"
 	actHistory       action = "history"
@@ -118,6 +119,15 @@ type KeyMap struct {
 	PrevKey    binding
 	Mute       binding
 	Stop       binding
+
+	// Main-list chords. The main list no longer runs letters, but the panels
+	// above keep their letter bindings untouched, so these live beside them
+	// instead of replacing them.
+	EnqueueChord binding
+	DeleteChord  binding
+	AlbumChord   binding
+	ArtistChord  binding
+	FavoriteMark binding
 }
 
 // NewKeyMap returns the default bindings.
@@ -180,6 +190,13 @@ func NewKeyMap() KeyMap {
 		PrevKey:    binding{"p", "previous"},
 		Mute:       binding{"m", "mute"},
 		Stop:       binding{"s", "stop"},
+
+		// Main list: letters are text, so these chords carry the row actions.
+		EnqueueChord: binding{"ctrl+n", "enqueue"},
+		DeleteChord:  binding{"ctrl+d", "remove"},
+		AlbumChord:   binding{"ctrl+o", "go to album"},
+		ArtistChord:  binding{"ctrl+y", "go to artist"},
+		FavoriteMark: binding{"*", "favorite"},
 	}
 }
 
@@ -274,6 +291,12 @@ func (k KeyMap) resolve(key string) action {
 		{k.PlayerAlt, actPlayer},
 		{k.Sources, actSources},
 		{k.EQ, actEQ},
+		// Main-list chords: the list no longer runs letters.
+		{k.EnqueueChord, actEnqueue},
+		{k.DeleteChord, actDelete},
+		{k.AlbumChord, actGoAlbum},
+		{k.ArtistChord, actGoArtist},
+		{k.FavoriteMark, actFavorite},
 	}
 	for _, p := range pairs {
 		if p.b.key == key {
@@ -341,14 +364,10 @@ func (m Model) hintsFor() []hint {
 		}
 	}
 	if actions := m.actionHints(); len(actions) > 0 {
-		if m.grid && m.tabIsCatalog() && m.apple.open == nil {
-			// The grid keeps its row/card switch, after the three row actions.
-			actions = append(actions[:len(actions)-1], hint{"v", "filas"}, actions[len(actions)-1])
-		}
 		return actions
 	}
 	return []hint{
-		{"j/k", "mover"},
+		{"↑↓", "mover"},
 		{k.Tab.key, "buscar"},
 		{">/<", "tema"},
 		{"\\", "mute"},
@@ -368,16 +387,16 @@ func (m Model) actionHints() []hint {
 	if m.tab == tabQueue {
 		return []hint{
 			{k.Enter.key, "reproducir"},
-			{k.Delete.key, "quitar"},
-			{k.MoveUp.key + "/" + k.MoveDown.key, "mover"},
+			{k.DeleteChord.key, "quitar"},
+			{"↑↓", "mover"},
 			help,
 		}
 	}
 	if m.tab == tabFavorites || m.tab == tabHistory {
 		return []hint{
 			{k.Enter.key, "reproducir"},
-			{k.Delete.key, "olvidar"},
-			{k.Favorite.key, "favorito"},
+			{k.DeleteChord.key, "olvidar"},
+			{k.FavoriteMark.key, "favorito"},
 			help,
 		}
 	}
@@ -390,28 +409,27 @@ func (m Model) actionHints() []hint {
 	case "album":
 		return []hint{
 			{k.Enter.key, "abrir"},
-			{k.Enqueue.key, "encolar todo"},
-			{k.Album.key, "disco"},
+			{k.EnqueueChord.key, "encolar"},
+			{k.AlbumChord.key, "disco"},
 			help,
 		}
 	case "playlist":
 		return []hint{
 			{k.Enter.key, "abrir"},
-			{k.Enqueue.key, "encolar"},
-			{k.ClearQueue.key, "vaciar"},
+			{k.EnqueueChord.key, "encolar"},
 			help,
 		}
 	case "artist":
 		return []hint{
 			{k.Enter.key, "buscar"},
-			{k.Artist.key, "artista"},
+			{k.ArtistChord.key, "artista"},
 			help,
 		}
 	}
 	return []hint{
 		{k.Enter.key, "reproducir"},
-		{k.Enqueue.key, "encolar"},
-		{k.Favorite.key, "favorito"},
+		{k.EnqueueChord.key, "encolar"},
+		{k.FavoriteMark.key, "favorito"},
 		help,
 	}
 }

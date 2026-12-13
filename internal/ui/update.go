@@ -1078,9 +1078,16 @@ func (m *Model) removePlayingFromQueue() {
 	m.notice = okNotice("removed "+title+" from queue", "", "")
 }
 
-// requestClearQueue arms the inline confirmation for X. The queue is only
-// emptied by the second press; esc or any other key cancels.
+// requestClearQueue arms the inline confirmation with the panel's own key.
+// Panels keep their letter shortcuts, so their confirmation is still the same
+// letter they just pressed.
 func (m *Model) requestClearQueue() {
+	m.requestClearQueueWith(m.keys.ClearQueue.key)
+}
+
+// requestClearQueueWith arms the confirmation for a particular key. The main
+// list calls it with ctrl+d, the chord that survives the letter rule.
+func (m *Model) requestClearQueueWith(key string) {
 	if m.queue == nil || m.queue.Len() == 0 {
 		m.notice = infoNotice("queue is already empty", "", "")
 		return
@@ -1088,7 +1095,7 @@ func (m *Model) requestClearQueue() {
 	n := m.queue.Len()
 	m.confirm = confirmState{
 		kind: confirmClearQueue,
-		key:  m.keys.ClearQueue.key,
+		key:  key,
 		text: fmt.Sprintf("vaciar la cola (%d tema%s)", n, plural(n)),
 		at:   time.Now(),
 	}
@@ -1111,7 +1118,7 @@ func (m *Model) requestRemoveFromTab() {
 	}
 	m.confirm = confirmState{
 		kind: confirmRemoveQueueItem,
-		key:  m.keys.Delete.key,
+		key:  m.keys.DeleteChord.key,
 		text: "quitar " + truncate(title, 28) + " de la cola",
 		at:   time.Now(),
 	}
@@ -1287,6 +1294,16 @@ func (m Model) panelLen() int {
 	default:
 		return 0
 	}
+}
+
+// isLetterKey reports whether key is a single printable ASCII letter. In the
+// main list those are text now; q and g/G are excluded by the caller.
+func isLetterKey(key string) bool {
+	if len(key) != 1 {
+		return false
+	}
+	c := key[0]
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
 func isPrintable(key string) bool {

@@ -23,7 +23,7 @@ func TestJumpToAlbumFromSelection(t *testing.T) {
 	})
 	m.tabPos = 0
 	m.search.source = "YouTube"
-	m = press(t, m, "D")
+	m = press(t, m, "ctrl+o")
 
 	if m.tab != tabAlbums {
 		t.Fatalf("tab = %v, want Albums", m.tab)
@@ -43,7 +43,7 @@ func TestJumpToArtistFromNowPlaying(t *testing.T) {
 	m.appleOK = func() bool { return true }
 	m.lastSong = models.Song{ID: "yt:midnight", Title: "Midnight City", Artist: "M83", Source: models.SourceYouTube}
 
-	m = press(t, m, "R")
+	m = press(t, m, "ctrl+y")
 	if m.tab != tabArtists {
 		t.Fatalf("tab = %v, want Artists", m.tab)
 	}
@@ -57,7 +57,7 @@ func TestJumpFromRadioWarns(t *testing.T) {
 	m := jumpModel(t, models.Song{Source: models.SourceRadio, Title: "Jazz Radio Berlin"})
 	m.tabPos = 0
 
-	m = press(t, m, "D")
+	m = press(t, m, "ctrl+o")
 	if m.tab != tabAll {
 		t.Fatalf("D changed tab to %v without an album", m.tab)
 	}
@@ -65,7 +65,7 @@ func TestJumpFromRadioWarns(t *testing.T) {
 		t.Fatalf("notice = %+v, want the missing-album message", m.notice)
 	}
 
-	m = press(t, m, "R")
+	m = press(t, m, "ctrl+y")
 	if m.tab != tabAll {
 		t.Fatalf("R changed tab to %v without an artist", m.tab)
 	}
@@ -82,20 +82,20 @@ func TestQueueNextAndLastKeys(t *testing.T) {
 	m.queue.SetCursor(0)
 	m.tabPos = 0
 
-	m = press(t, m, "N")
+	m.runAction(actQueueNext)
 	items := m.queue.Items()
 	if len(items) != 2 || items[1].Song.Title != "b" {
-		t.Fatalf("after N: %+v", items)
+		t.Fatalf("after queue-next: %+v", items)
 	}
 	if !strings.Contains(m.notice.text, "a continuación") {
 		t.Fatalf("notice = %+v", m.notice)
 	}
 
 	m.tabPos = 1
-	m = press(t, m, "E")
+	m.runAction(actQueueLast)
 	items = m.queue.Items()
 	if len(items) != 3 || items[2].Song.Title != "c" {
-		t.Fatalf("after E: %+v", items)
+		t.Fatalf("after queue-last: %+v", items)
 	}
 	if !strings.Contains(m.notice.text, "al final") {
 		t.Fatalf("notice = %+v", m.notice)
@@ -105,12 +105,12 @@ func TestQueueNextAndLastKeys(t *testing.T) {
 // The footer and the help modal document the new keys.
 func TestJumpKeysAreDocumented(t *testing.T) {
 	album := Screenshot("jump-album", 100, 28, "terminal")
-	if !strings.Contains(album, "D disco") {
-		t.Fatalf("album action bar missing D disco:\n%s", album)
+	if !strings.Contains(album, "ctrl+o disco") {
+		t.Fatalf("album action bar missing ctrl+o disco:\n%s", album)
 	}
 	artist := Screenshot("jump-artist", 100, 28, "terminal")
-	if !strings.Contains(artist, "R artista") {
-		t.Fatalf("artist action bar missing R artista:\n%s", artist)
+	if !strings.Contains(artist, "ctrl+y artista") {
+		t.Fatalf("artist action bar missing ctrl+y artista:\n%s", artist)
 	}
 
 	// The help menu scrolls, so assert against its catalogue rather than the

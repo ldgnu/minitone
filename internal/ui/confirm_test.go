@@ -18,17 +18,17 @@ func TestClearQueueConfirmation(t *testing.T) {
 	m.tab = tabQueue
 	m.focus = FocusList
 
-	m = press(t, m, "X")
+	m.runAction(actClearQueue)
 	if m.queue.Len() != 2 {
-		t.Fatalf("the first X cleared the queue: len %d", m.queue.Len())
+		t.Fatalf("arming the confirmation cleared the queue: len %d", m.queue.Len())
 	}
-	if !strings.Contains(m.View(), "! vaciar la cola (2 temas) · X de nuevo · esc cancela") {
+	if !strings.Contains(m.View(), "! vaciar la cola (2 temas) · ctrl+d de nuevo · esc cancela") {
 		t.Fatalf("missing the confirmation footer:\n%s", m.View())
 	}
 
-	m = press(t, m, "X")
+	m = press(t, m, "ctrl+d")
 	if m.queue.Len() != 0 {
-		t.Fatalf("the second X did not clear: len %d", m.queue.Len())
+		t.Fatalf("the second ctrl+d did not clear: len %d", m.queue.Len())
 	}
 }
 
@@ -40,17 +40,17 @@ func TestRemoveFromQueueConfirmation(t *testing.T) {
 	m.tab = tabQueue
 	m.focus = FocusList
 
-	m = press(t, m, "d")
+	m = press(t, m, "ctrl+d")
 	if m.queue.Len() != 2 {
-		t.Fatalf("the first d removed the track: len %d", m.queue.Len())
+		t.Fatalf("the first ctrl+d removed the track: len %d", m.queue.Len())
 	}
-	if !strings.Contains(m.View(), "d de nuevo") {
+	if !strings.Contains(m.View(), "ctrl+d de nuevo") {
 		t.Fatalf("missing the confirmation footer:\n%s", m.View())
 	}
 
-	m = press(t, m, "d")
+	m = press(t, m, "ctrl+d")
 	if m.queue.Len() != 1 {
-		t.Fatalf("the second d did not remove: len %d", m.queue.Len())
+		t.Fatalf("the second ctrl+d did not remove: len %d", m.queue.Len())
 	}
 }
 
@@ -83,7 +83,7 @@ func TestForgetLibraryConfirmation(t *testing.T) {
 // and an unchanged queue (the player still counts 5).
 func TestConfirmScenario(t *testing.T) {
 	out := Screenshot("confirm", 100, 28, "terminal")
-	if !strings.Contains(out, "! vaciar la cola (5 temas) · X de nuevo · esc cancela") {
+	if !strings.Contains(out, "! vaciar la cola (5 temas) · ctrl+d de nuevo · esc cancela") {
 		t.Fatalf("confirm scenario footer:\n%s", out)
 	}
 	if strings.Contains(out, "queue cleared") {

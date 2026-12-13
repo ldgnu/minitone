@@ -37,13 +37,13 @@ func TestActionBarFollowsSelectedRow(t *testing.T) {
 	album.tab = tabAlbums
 	album.focus = FocusList
 	album.apple.groups = AppleGroups{Albums: []models.Song{{Kind: "album", Title: "Discovery"}}}
-	assertHints(t, album.actionHints(), "abrir", "encolar todo", "disco", "ayuda")
+	assertHints(t, album.actionHints(), "abrir", "encolar", "disco", "ayuda")
 
 	playlist := newTestModel(t, 100, 28)
 	playlist.tab = tabPlaylists
 	playlist.focus = FocusList
 	playlist.apple.groups = AppleGroups{Playlists: []models.Song{{Kind: "playlist", Title: "Favorites"}}}
-	assertHints(t, playlist.actionHints(), "abrir", "encolar", "vaciar", "ayuda")
+	assertHints(t, playlist.actionHints(), "abrir", "encolar", "ayuda")
 
 	artist := newTestModel(t, 100, 28)
 	artist.tab = tabArtists
@@ -71,7 +71,7 @@ func TestActionBarFallsBackWithoutSelection(t *testing.T) {
 func TestFooterShowsSongActions(t *testing.T) {
 	out := Screenshot("search", 100, 28, "terminal")
 	footer := lastLine(out)
-	for _, want := range []string{"enter reproducir", "a encolar", "f favorito", "? ayuda"} {
+	for _, want := range []string{"enter reproducir", "ctrl+n encolar", "* favorito", "? ayuda"} {
 		if !strings.Contains(footer, want) {
 			t.Fatalf("footer missing %q: %q", want, footer)
 		}
