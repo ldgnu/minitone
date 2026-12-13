@@ -110,10 +110,8 @@ func TestQAlwaysQuits(t *testing.T) {
 			m.panel = PanelLibrary
 			return m
 		}, "q"},
-		{"help panel", func(m Model) Model {
-			m.panel = PanelHelp
-			return m
-		}, "q"},
+		// The help menu is the exception: q closes the menu, not the app. It
+		// has its own test below.
 	}
 
 	for _, c := range cases {

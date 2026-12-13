@@ -116,10 +116,11 @@ func TestTransportKeysAreDocumented(t *testing.T) {
 			t.Fatalf("list action bar missing %q:\n%s", want, search)
 		}
 	}
-	help := Screenshot("help", 100, 28, "terminal")
+	// The menu scrolls: check the catalogue, not only the first page.
+	catalog := NewKeyMap().commandCatalog()
 	for _, want := range []string{"siguiente", "anterior", "seek ±30s", "ctrl+x", "mute"} {
-		if !strings.Contains(help, want) {
-			t.Fatalf("help missing %q:\n%s", want, help)
+		if !catalogHas(catalog, want) {
+			t.Fatalf("help menu catalogue missing %q", want)
 		}
 	}
 }

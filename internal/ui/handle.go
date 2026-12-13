@@ -44,6 +44,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
+	// The help filter is a literal text field: while it is open every key,
+	// including ctrl+g/ctrl+e, belongs to it.
+	if m.panel == PanelHelp && m.helpEditing {
+		return m.handlePanelKey(key)
+	}
+
 	// ctrl+g toggles the source configuration panel from anywhere, including
 	// over another panel: it is the one settings door.
 	if key == k.Sources.key && m.panel != PanelSources {
@@ -109,8 +115,7 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 	// "?" is checked before anything else: it is the portable help key and
 	// must never end up in the query.
 	if key == k.HelpKey.key && m.panel != PanelHelp {
-		m.focusBeforePanel = m.focus
-		m.panel = PanelHelp
+		m.openHelpMenu()
 		return true, nil, false
 	}
 
@@ -167,19 +172,10 @@ func (m *Model) handleGlobalKey(key string) (handled bool, cmd tea.Cmd, quit boo
 		return true, m.openPanelCmd(PanelLibrary), false
 	case actPlaylists:
 		return true, m.openPanelCmd(PanelPlaylists), false
-	case actHelp:
-		if m.panel != PanelHelp {
-			m.focusBeforePanel = m.focus
-		}
-		m.panel = PanelHelp
-		return true, nil, false
-	case actHelpKey:
+	case actHelp, actHelpKey:
 		// "?" must not be swallowed by the search box: it is the help key that
 		// works in every terminal (ctrl+/ is not reported by all of them).
-		if m.panel != PanelHelp {
-			m.focusBeforePanel = m.focus
-		}
-		m.panel = PanelHelp
+		m.openHelpMenu()
 		return true, nil, false
 	case actCycleTheme:
 		m.toggleTheme()

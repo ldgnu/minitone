@@ -492,7 +492,7 @@ func screenshotModel(scenario string, w, h int, theme string) Model {
 		m.panel = PanelDetails
 
 	case "help":
-		m.panel = PanelHelp
+		m.openHelpMenu()
 
 	case "video":
 		m.videoMode = true

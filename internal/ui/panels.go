@@ -466,27 +466,6 @@ func (m Model) renderDetailsPanel(w, h int) string {
 
 // ── help ────────────────────────────────────────────────────────────────────
 
-func (m Model) renderHelpPanel(w, h int) string {
-	var b strings.Builder
-	b.WriteString(m.styles.PanelTitle.Render(" Shortcuts"))
-	b.WriteString("\n")
-
-	rows := m.helpRows()
-	start, end := window(m.panelCursor, len(rows), h-1)
-	for i := start; i < end; i++ {
-		row := rows[i]
-		if row.desc == "" {
-			b.WriteString(m.styles.Group.Render(" " + row.key))
-			b.WriteString("\n")
-			continue
-		}
-		b.WriteString(m.styles.HintKey.Render(fmt.Sprintf(" %-16s", row.key)))
-		b.WriteString(m.styles.HintText.Render(row.desc))
-		b.WriteString("\n")
-	}
-	return b.String()
-}
-
 // ── playlists ───────────────────────────────────────────────────────────────
 
 func (m Model) playlistRows() []listRow {
@@ -545,6 +524,12 @@ func (m Model) renderPlaylistsPanel(w, h int) string {
 func (m Model) handlePanelKey(key string) (tea.Model, tea.Cmd) {
 	k := m.keys
 
+	// The help menu owns esc (clear filter vs close), so it must see the key
+	// before the generic "esc closes the panel" rule below.
+	if m.panel == PanelHelp {
+		return m.handleHelpMenuKey(key)
+	}
+
 	switch key {
 	case k.Quit.key:
 		m.saveSession()
@@ -567,22 +552,6 @@ func (m Model) handlePanelKey(key string) (tea.Model, tea.Cmd) {
 	}
 
 	switch m.panel {
-	case PanelHelp:
-		switch key {
-		case k.Help.key, "?":
-			m.panel = PanelNone
-			m.focus = m.focusBeforePanel
-		case "up", "k":
-			m.movePanelCursor(-1)
-		case "down", "j":
-			m.movePanelCursor(1)
-		case "q":
-			m.panel = PanelNone
-			m.saveSession()
-			return m, tea.Quit
-		}
-		return m, nil
-
 	case PanelDetails:
 		return m, nil
 

@@ -113,10 +113,12 @@ func TestJumpKeysAreDocumented(t *testing.T) {
 		t.Fatalf("artist action bar missing R artista:\n%s", artist)
 	}
 
-	help := Screenshot("help", 100, 28, "terminal")
+	// The help menu scrolls, so assert against its catalogue rather than the
+	// first visible page.
+	catalog := NewKeyMap().commandCatalog()
 	for _, want := range []string{"disco", "artista", "siguiente", "al final"} {
-		if !strings.Contains(help, want) {
-			t.Fatalf("help modal missing %q:\n%s", want, help)
+		if !catalogHas(catalog, want) {
+			t.Fatalf("help menu catalogue missing %q", want)
 		}
 	}
 }

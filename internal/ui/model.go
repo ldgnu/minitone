@@ -216,6 +216,10 @@ type Model struct {
 
 	// panelCursor drives the overlay lists.
 	panelCursor int
+	// helpFilter / helpEditing drive the command menu behind `?`: `/` edits
+	// the filter literally, enter applies it and esc clears it without closing.
+	helpFilter  string
+	helpEditing bool
 	// focusBeforePanel restores the focus when a panel closes: closing a panel
 	// with esc must return you to the list you came from, not to the search box
 	// (where n/p/space would turn into typed characters).

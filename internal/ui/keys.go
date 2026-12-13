@@ -437,6 +437,19 @@ func (m Model) panelHints() []hint {
 		}
 	case PanelDetails:
 		return []hint{{k.Esc.key, "cerrar"}}
+	case PanelHelp:
+		if m.helpEditing {
+			return []hint{
+				{k.Enter.key, "aplicar"},
+				{k.Esc.key, "limpiar"},
+			}
+		}
+		return []hint{
+			{"j/k", "mover"},
+			{k.Enter.key, "ejecutar"},
+			{"/", "filtrar"},
+			{k.Esc.key, "cerrar"},
+		}
 	case PanelSources:
 		if m.srcEdit.active {
 			return []hint{{k.Enter.key, "guardar"}, {k.Esc.key, "cancelar"}}
@@ -480,12 +493,6 @@ func hintKey(b binding) string {
 	return b.key
 }
 
-// helpRow is one line of the help overlay.
-type helpRow struct {
-	key  string
-	desc string
-}
-
 // helpLabel maps a binding key to a printable label for the help overlay.
 // Arrow keys and "space" have no printable equivalent, so they are spelled out.
 func helpLabel(b binding) string {
@@ -505,70 +512,4 @@ func helpLabel(b binding) string {
 	default:
 		return b.key
 	}
-}
-
-func (m Model) helpRows() []helpRow {
-	k := m.keys
-	rows := []helpRow{
-		{"── buscar ──", ""},
-		{"escribí", "busca en todas las fuentes"},
-		{"/", "poner el caret en el filtro"},
-		{"/yt term", "solo YouTube"},
-		{"/radio term", "solo Radio Browser"},
-		{"/local term", "solo la biblioteca local"},
-		{"/apple term", "solo Apple Music"},
-		{"esc", "salir del filtro (no borra lo escrito)"},
-
-		{"── pestañas ──", ""},
-		{"1", "Todo · todas las fuentes"},
-		{"2 / 3 / 4", "Songs / Albums / Artists (Apple Music)"},
-		{"5 / 6 / 7", "Playlists / Liked / Nuevo (Apple Music)"},
-		{"8 / 9 / 0", "Cola / Favoritos / Historial"},
-		{k.Tab.key + " / shift+tab", "buscador / lista"},
-		{"↑ ↓ j k", "mover en la lista"},
-		{k.Enter.key, "abrir un disco o playlist · reproducir un tema"},
-		{"v", "grilla de carátulas (catálogo)"},
-		{k.Album.key, "ir al disco del tema"},
-		{k.Artist.key, "ir al artista del tema"},
-
-		{"── reproducir ──", ""},
-		{helpLabel(k.Space) + " / x / c", "play / pausa"},
-		{"z / b", "tema anterior / siguiente"},
-		{k.NextKey.key + " / " + k.PrevKey.key, "también next / prev"},
-		{"> / .", "siguiente tema"},
-		{"< / ,", "tema anterior"},
-		{"shift+" + helpLabel(k.Left) + "/" + helpLabel(k.Right), "seek -30s / +30s"},
-		{helpLabel(k.Left) + " / " + helpLabel(k.Right), "seek -5s / +5s"},
-		{k.Plus.key + " / " + k.Minus.key, "volumen"},
-		{k.Mute.key + " / \\", "mute"},
-		{". , < > \\", "texto en el filtro; transporte en la lista"},
-		{"v", "stop"},
-
-		{"── cola y listas ──", ""},
-		{k.Enqueue.key, "agregar a la cola"},
-		{k.EnqueueAll.key, "agregar todo lo de la lista"},
-		{k.QueueNext.key, "reproducir a continuación"},
-		{k.QueueLast.key, "agregar al final de la cola"},
-		{k.Delete.key, "sacar el tema de la lista actual"},
-		{k.ClearQueue.key, "vaciar la cola (a propósito)"},
-		{k.MoveUp.key + " / " + k.MoveDown.key, "mover en la cola"},
-		{k.Shuffle.key, "shuffle"},
-		{k.Repeat.key, "repeat off → all → one"},
-
-		{"── app ──", ""},
-		{k.Apple.key, "conectar Apple Music / iniciar sesión"},
-		{k.Player.key, "player grande + espectro"},
-		{k.Library.key, "biblioteca local"},
-		{k.Playlists.key, "playlists por gusto"},
-		{k.Rescan.key, "reescanear biblioteca"},
-		{k.Sources.key, "configurar fuentes"},
-		{k.EQ.key, "ecualizador de 10 bandas"},
-		{k.Favorite.key, "marcar/desmarcar favorito"},
-		{k.Details.key, "detalles del tema"},
-		{k.Theme.key, "cambiar tema"},
-		{k.Video.key, "modo video"},
-		{"?", "esta ayuda"},
-		{k.QuitKey.key + " / " + k.Quit.key, "salir"},
-	}
-	return rows
 }

@@ -1278,6 +1278,8 @@ func (m Model) panelLen() int {
 		return m.lib.len()
 	case PanelDetails:
 		return 0
+	case PanelHelp:
+		return len(m.helpEntries())
 	case PanelSources:
 		return sourceRows + sourceFields
 	case PanelEQ:
