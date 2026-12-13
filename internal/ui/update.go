@@ -111,6 +111,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.spec = msg.ch
 		m.specOwned = true
 		return m, m.spectrumTick()
+	case autoplayMsg:
+		return m.applyAutoplay(msg)
 	case appleGroupsMsg:
 		return m.applyAppleGroups(msg)
 	case appleTracksMsg:
@@ -420,10 +422,58 @@ func (m *Model) playSelected() tea.Cmd {
 		return nil
 	}
 	m.playToken++
-	m.queue.Add(*song)
-	m.queue.SetCursor(m.queue.Len() - 1)
+	m.queue.AddUnique(*song)
+	m.setQueueCursorTo(*song)
 	m.focus = FocusList
-	return m.resolveAndPlay(*song)
+	return tea.Batch(m.resolveAndPlay(*song), m.autoplayCmd())
+}
+
+// setQueueCursorTo points the queue at the first item with the same identity.
+// AddUnique may decline to add a duplicate, so "last index" is not reliable.
+func (m *Model) setQueueCursorTo(song models.Song) {
+	key := song.Key()
+	for i, it := range m.queue.Items() {
+		if it.Song.Key() == key {
+			m.queue.SetCursor(i)
+			return
+		}
+	}
+}
+
+// indexOfSong returns the position of song inside tracks, or -1.
+func indexOfSong(tracks []models.Song, song models.Song) int {
+	key := song.Key()
+	for i, s := range tracks {
+		if s.Key() == key {
+			return i
+		}
+	}
+	return -1
+}
+
+// playCollection replaces the queue with a collection and starts at cursor.
+// A one-track collection is an add-only gesture, so a single never wipes the
+// queue the user built.
+func (m *Model) playCollection(song models.Song, tracks []models.Song, cursor int) tea.Cmd {
+	if len(tracks) == 0 {
+		return nil
+	}
+	m.playToken++
+	if len(tracks) == 1 {
+		m.queue.AddUnique(song)
+		m.setQueueCursorTo(song)
+		return tea.Batch(m.resolveAndPlay(song), m.autoplayCmd())
+	}
+	if cursor < 0 || cursor >= len(tracks) {
+		cursor = indexOfSong(tracks, song)
+		if cursor < 0 {
+			cursor = 0
+		}
+	}
+	_, _, shuffle, repeat := m.queue.Snapshot()
+	m.queue.Restore(tracks, cursor, shuffle, repeat)
+	m.queue.SetCursor(cursor)
+	return tea.Batch(m.resolveAndPlay(tracks[cursor]), m.autoplayCmd())
 }
 
 func (m *Model) autoAdvance() tea.Cmd {
@@ -441,14 +491,24 @@ func (m *Model) playNext() tea.Cmd {
 	if m.queue == nil {
 		return nil
 	}
+	// Prefetch before Next can set the queue's cursor to -1 at the end.
+	prefetch := m.autoplayCmd()
 	item := m.queue.Next()
 	if item == nil {
-		m.notice = infoNotice("end of queue", "add songs with a or A", "")
+		if prefetch != nil {
+			m.notice = infoNotice("cargando más temas…", "autoplay", "")
+			return prefetch
+		}
+		if !m.autoplay {
+			m.notice = infoNotice("no quedan temas", "autoplay está apagado (autoplay: true)", "")
+		} else {
+			m.notice = infoNotice("no quedan temas", "agregá con ctrl+n o buscá otro artista", "")
+		}
 		return nil
 	}
 	m.playToken++
 	cmd := m.resolveAndPlay(item.Song)
-	return cmd
+	return tea.Batch(cmd, m.autoplayCmd())
 }
 
 // prevRestartThreshold is how far into a track "previous" restarts it instead
@@ -488,11 +548,11 @@ func (m *Model) playPrev() tea.Cmd {
 // into typed characters.
 func (m *Model) playFromPanel(song models.Song) tea.Cmd {
 	m.playToken++
-	m.queue.Add(song)
-	m.queue.SetCursor(m.queue.Len() - 1)
+	m.queue.AddUnique(song)
+	m.setQueueCursorTo(song)
 	m.panel = PanelNone
 	m.focus = FocusList
-	return m.resolveAndPlay(song)
+	return tea.Batch(m.resolveAndPlay(song), m.autoplayCmd())
 }
 
 // ── searching ───────────────────────────────────────────────────────────────

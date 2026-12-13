@@ -39,6 +39,16 @@ func (m Model) handlePlaylistsPanelKey(key string) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		// Inside a playlist, enter plays the collection from the selected
+		// track: it replaces the queue so two playlists never get mixed.
+		if pl := m.currentPlaylist(); pl != nil {
+			if song, ok := m.panelSong(m.panelCursor); ok {
+				m.panel = PanelNone
+				m.lib.open = false
+				m.focus = FocusList
+				return m, m.playCollection(song, pl.Tracks, m.panelCursor)
+			}
+		}
 		return m.playPanelItem()
 	case k.Enqueue.key:
 		if m.plLevel == 0 {

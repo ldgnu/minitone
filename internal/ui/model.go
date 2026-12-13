@@ -275,6 +275,11 @@ type Model struct {
 	appleTracks func(ctx context.Context, kind, id string) ([]models.Song, error)
 	apple       appleState
 
+	autoplay         bool
+	autoplayTracks   func(ctx context.Context, source models.SourceType, artist string, limit int) ([]models.Song, error)
+	autoplayBusy     bool
+	autoplayForTrack string // song key already asked for; one try per track
+
 	youtubeClient   *youtube.Client
 	navidromeClient *navidrome.Client
 	libraryScanner  *library.Scanner
@@ -416,6 +421,11 @@ type Deps struct {
 	// album or playlist. Nil when Apple Music is disabled.
 	AppleGroups func(ctx context.Context, term string) (AppleGroups, error)
 	AppleTracks func(ctx context.Context, kind, id string) ([]models.Song, error)
+
+	// Autoplay keeps a finished queue going. AutoplayTracks searches one source
+	// by artist; it is nil when no source can answer.
+	Autoplay       bool
+	AutoplayTracks func(ctx context.Context, source models.SourceType, artist string, limit int) ([]models.Song, error)
 }
 
 func New(d Deps) Model {
@@ -503,6 +513,8 @@ func New(d Deps) Model {
 		stopSpectrum:     d.SpectrumStop,
 		appleGroups:      d.AppleGroups,
 		appleTracks:      d.AppleTracks,
+		autoplay:         d.Autoplay,
+		autoplayTracks:   d.AutoplayTracks,
 		themeIdx:         ThemeIndex(d.Theme),
 		keys:             NewKeyMap(),
 		bigPlayer:        d.BigPlayer,

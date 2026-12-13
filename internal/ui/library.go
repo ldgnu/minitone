@@ -127,13 +127,16 @@ func (m *Model) enterLibrary() tea.Cmd {
 		m.notice = errorNotice("file missing", song.FilePath, "[d] forget  [esc] close")
 		return nil
 	}
-	m.playToken++
-	m.queue.Add(song)
-	m.queue.SetCursor(m.queue.Len() - 1)
 	m.panel = PanelNone
 	m.lib.open = false
 	m.focus = FocusList
-	return m.resolveAndPlay(song)
+	if lib.sections[lib.section].Name == "Albums" && len(lib.items) > 1 {
+		return m.playCollection(song, lib.items, lib.cursor)
+	}
+	m.playToken++
+	m.queue.AddUnique(song)
+	m.setQueueCursorTo(song)
+	return tea.Batch(m.resolveAndPlay(song), m.autoplayCmd())
 }
 
 // enqueueLibraryItems queues every track visible at the track level.

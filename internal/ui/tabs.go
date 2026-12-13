@@ -611,8 +611,15 @@ func (m *Model) activateTab() tea.Cmd {
 		m.search.query = song.Title
 		return m.triggerSearch()
 	}
+	// Inside an opened Apple album or playlist, enter means "play this
+	// collection from here", not "append one more loose track".
+	if m.apple.open != nil && m.tabIsApple() {
+		if len(m.apple.tracks) > 0 {
+			return m.playCollection(*song, m.apple.tracks, m.tabPos)
+		}
+	}
 	m.playToken++
-	m.queue.Add(*song)
-	m.queue.SetCursor(m.queue.Len() - 1)
-	return m.resolveAndPlay(*song)
+	m.queue.AddUnique(*song)
+	m.setQueueCursorTo(*song)
+	return tea.Batch(m.resolveAndPlay(*song), m.autoplayCmd())
 }

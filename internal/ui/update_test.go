@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -1030,16 +1031,38 @@ func lastLine(s string) string {
 // Regression from driving the real app: pressing n at the end of the queue did
 // nothing at all, because the "end of queue" notice was assigned to a copy.
 func TestNextAtEndExplainsItself(t *testing.T) {
+	// autoplay off: the end is the end, and the message says why.
 	m := results(newTestModel(t, 100, 30), "x", song("a"))
 	m.queue.Add(song("a"))
 	m.queue.SetCursor(0)
-
-	m = press(t, m, ">") // the only track: we are already at the end
-	if m.notice.text == "" {
-		t.Fatal("n at the end of the queue must explain itself")
+	m.autoplay = false
+	m = press(t, m, ">")
+	if !strings.Contains(m.notice.text, "no quedan temas") ||
+		!strings.Contains(m.notice.detail, "autoplay") {
+		t.Fatalf("off notice = %+v", m.notice)
 	}
-	if !strings.Contains(m.notice.text, "end of queue") {
-		t.Fatalf("notice %q", m.notice.text)
+
+	// autoplay on but no source can answer: still an end of queue.
+	m2 := results(newTestModel(t, 100, 30), "x", song("a"))
+	m2.queue.Add(song("a"))
+	m2.queue.SetCursor(0)
+	m2.autoplay = true
+	m2 = press(t, m2, ">")
+	if !strings.Contains(m2.notice.text, "no quedan temas") {
+		t.Fatalf("on notice = %+v", m2.notice)
+	}
+
+	// autoplay on with a source: it is loading instead of stopping.
+	m3 := results(newTestModel(t, 100, 30), "x", song("a"))
+	m3.queue.Add(song("a"))
+	m3.queue.SetCursor(0)
+	m3.autoplay = true
+	m3.autoplayTracks = func(context.Context, models.SourceType, string, int) ([]models.Song, error) {
+		return []models.Song{song("b")}, nil
+	}
+	m3 = press(t, m3, ">")
+	if !strings.Contains(m3.notice.text, "cargando más temas") {
+		t.Fatalf("loading notice = %+v", m3.notice)
 	}
 }
 
