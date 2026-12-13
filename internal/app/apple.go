@@ -263,6 +263,17 @@ func (a *appleSource) Collection(ctx context.Context, kind, id string) ([]models
 	return c.Collection(ctx, kind, id)
 }
 
+// ArtistPage loads one artist's page: the header, the albums and the top
+// songs. Like Collection it waits for the engine, because a page is only ever
+// asked for from a result that a search already produced.
+func (a *appleSource) ArtistPage(ctx context.Context, id string) (apple.ArtistPage, error) {
+	c, err := a.clientOrWait(ctx)
+	if err != nil {
+		return apple.ArtistPage{}, err
+	}
+	return c.ArtistPage(ctx, id)
+}
+
 // Play is called by the router; it waits too, because playing an Apple result
 // always follows a search that already brought the engine up.
 func (a *appleSource) Play(song models.Song) error {

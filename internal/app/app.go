@@ -320,6 +320,24 @@ func New() *App {
 			}
 			return ap.Collection(ctx, kind, id)
 		},
+		// The artist page is the third level: enter on an Apple artist opens
+		// its page instead of a name search. The UI already bounds the call
+		// with appleFetchTimeout, so this passes the context through like the
+		// shelves and the collections do.
+		AppleArtist: func(ctx context.Context, id string) (ui.AppleArtistPage, error) {
+			if ap == nil {
+				return ui.AppleArtistPage{}, nil
+			}
+			page, err := ap.ArtistPage(ctx, id)
+			return ui.AppleArtistPage{
+				Name:   page.Name,
+				Genres: page.Genres,
+				Art:    page.Art,
+				Albums: page.Albums,
+				Songs:  page.Songs,
+			}, err
+		},
+
 		Autoplay: cfg.Autoplay,
 		AutoplayTracks: func(ctx context.Context, source models.SourceType, artist string, limit int) ([]models.Song, error) {
 			switch source {
