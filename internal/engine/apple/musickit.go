@@ -189,10 +189,11 @@ const playPauseJS = `(() => {
   return true;
 })()`
 
-// autoplayJS turns on Apple Music's infinity autoplay: when the queue runs
-// out, MusicKit keeps appending similar tracks (like the web player's ∞).
+// autoplayJS keeps Apple Music's infinity autoplay off. minitone owns the
+// queue and its own auto-advance; if MusicKit also appends and advances
+// similar tracks, the two owners race for the next track.
 const autoplayJS = `(() => {
-  try { MusicKit.getInstance().autoplayEnabled = true; } catch (e) {}
+  try { MusicKit.getInstance().autoplayEnabled = false; } catch (e) {}
   return true;
 })()`
 
@@ -348,7 +349,8 @@ const playItemJS = `(() => {
   } catch (e) {
     reportSetQueueError(e);
   }
-  try { mk.autoplayEnabled = true; } catch (e) {}
+  // minitone owns the queue: MusicKit must not append or advance similar tracks.
+  try { mk.autoplayEnabled = false; } catch (e) {}
   const watchdog = async () => {
     const superseded = () => window.__amtuiPlayGeneration !== generation;
     const reportRecoveryError = (e) => {
