@@ -15,6 +15,6 @@ pkgbase = minitone
 	provides = minitone
 	conflicts = minitone-bin
 	source = minitone-0.5.0.tar.gz::https://github.com/ldgnu/minitone/archive/refs/tags/v0.5.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = b8531588063ca149d4a0717333d951f453b5ae02da89e9b5373cfeae56b9356b
 
 pkgname = minitone

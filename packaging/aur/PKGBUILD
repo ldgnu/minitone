@@ -23,7 +23,7 @@ source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz
 # Once the tag is pushed, replace SKIP with the real sum:
 #   updpkgsums
 #   # or, without downloading: curl -sL <source URL> | sha256sum
-sha256sums=('SKIP')
+sha256sums=('b8531588063ca149d4a0717333d951f453b5ae02da89e9b5373cfeae56b9356b')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
