@@ -22,6 +22,7 @@ A single-binary Go TUI music player for **YouTube**, **Radio Browser**, **Navidr
 - [Keys](#keys)
 - [Config](#config)
 - [CLI](#cli)
+- [Demo](#demo)
 - [Screenshots](#screenshots)
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
@@ -395,6 +396,12 @@ minitone --help
 minitone --screenshot <scenario> [w] [h] [theme]
 minitone --list-screenshots
 ```
+
+## Demo
+
+![minitone playing an album from Apple Music](assets/demo.gif)
+
+*Nine seconds of a real session: an Apple Music album playing at AAC 256 with the expanded player, its braille cover and the spectrum. [MP4 version](assets/demo.mp4).*
 
 ## Screenshots
 
