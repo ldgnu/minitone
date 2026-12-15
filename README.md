@@ -23,6 +23,7 @@ A single-binary Go TUI music player for **YouTube**, **Radio Browser**, **Navidr
 - [Config](#config)
 - [CLI](#cli)
 - [Demo](#demo)
+- [Roadmap](ROADMAP.md)
 - [Screenshots](#screenshots)
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
