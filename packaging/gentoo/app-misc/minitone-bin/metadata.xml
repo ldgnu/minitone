@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ldgnu@users.noreply.github.com</email>
+		<name>ldgnu</name>
+	</maintainer>
+	<longdescription lang="en">
+		minitone is a terminal music player (TUI) backed by mpv. It searches and
+		plays from YouTube (yt-dlp), Radio Browser, Navidrome/Subsonic, a local
+		library and Apple Music (a hidden Chromium driven over CDP with MusicKit).
+		This package installs the prebuilt release binary.
+	</longdescription>
+	<upstream>
+		<bugs-to>https://github.com/ldgnu/minitone/issues</bugs-to>
+		<remote-id type="github">ldgnu/minitone</remote-id>
+	</upstream>
+</pkgmetadata>
