@@ -8,7 +8,7 @@ DIST      := dist
 ARCH      := $(shell uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 
 .PHONY: all build install uninstall test test-race test-short vet fmt clean \
-	package tarball deb aur-srcinfo aur-push release help screenshot
+	package tarball deb appimage aur-srcinfo aur-check aur-push release help screenshot
 
 all: build
 
@@ -57,6 +57,11 @@ tarball: build
 deb: build
 	@bash scripts/build-deb.sh $(VERSION) $(ARCH)
 
+# Self-contained AppImage: one binary, icons and a desktop entry. mpv, yt-dlp
+# and chromium stay external. Downloads appimagetool on first use.
+appimage:
+	@bash scripts/build-appimage.sh $(VERSION)
+
 aur-srcinfo:
 	@command -v makepkg >/dev/null || { echo "makepkg required"; exit 1; }
 	cd packaging/aur && makepkg --printsrcinfo > .SRCINFO
@@ -65,6 +70,10 @@ aur-srcinfo:
 		(cd "$$tmpdir" && makepkg --printsrcinfo > "$(CURDIR)/packaging/aur/.SRCINFO-bin") && \
 		rm -rf "$$tmpdir"
 	@echo "→ packaging/aur/.SRCINFO-bin (copy into your minitone-bin AUR clone as .SRCINFO)"
+
+# Without makepkg: compare the PKGBUILDs with the committed .SRCINFO files.
+aur-check:
+	@bash scripts/check-aur-srcinfo.sh
 
 # Push both AUR packages (needs your AUR SSH key; runs git push in ~/minitone*).
 aur-push:
@@ -88,4 +97,4 @@ screenshot:
 	@go run ./cmd/minitone --screenshot $(SCENARIO) $(or $(W),100) $(or $(H),28) $(or $(THEME),tokyonight)
 
 help:
-	@echo "targets: build install test test-race test-short vet fmt package tarball deb aur-srcinfo release clean screenshot"
+	@echo "targets: build install test test-race test-short vet fmt package tarball deb appimage aur-srcinfo aur-check aur-push release clean screenshot"
