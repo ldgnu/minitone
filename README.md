@@ -4,34 +4,15 @@
   <img src="assets/banner.png" alt="minitone banner" width="720"/>
 </p>
 
-<p align="center">
-  <a href="https://github.com/ldgnu/minitone/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/version-0.4.0-blue?style=flat-square" alt="version"/></a>
-  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"/>
-  <a href="https://aur.archlinux.org/packages/minitone"><img src="https://img.shields.io/aur/version/minitone?style=flat-square&logo=archlinux" alt="AUR"/></a>
-  <img src="https://img.shields.io/badge/platforms-linux%20%2F%20macOS-lightgrey?style=flat-square" alt="platforms"/>
-  <img src="https://img.shields.io/badge/go-1.22%2B-00ADD8?style=flat-square&logo=go" alt="go"/>
-</p>
-
- TUI music player — search and play from **YouTube**, **Radio Browser**, **Navidrome** (Subsonic), your **local library**, **favorites** and **playlists** (taste + weekly discovery via YouTube).
-
- Selected YouTube results show a live **thumbnail preview** (rendered as ANSI/braille art, so it works in any terminal — no graphics protocol needed).
-
-Keyboard-first and terminal-native: a persistent player bar, results that stream
-in per source, cancelable searches, a browseable library, and a compact layout
-for narrow windows.
-
-by [ldgnu](https://github.com/ldgnu)
-
-<p align="center">
-  <img src="assets/demo.gif" alt="minitone demo" width="640"/>
-</p>
+A single-binary Go TUI music player for **YouTube**, **Radio Browser**, **Navidrome/Subsonic**, a **local library**, **favorites**, **playlists**, and **Apple Music**. Built with bubbletea v1.3.10 + lipgloss v1.1.0, with no `charmbracelet/bubbles`.
 
 ## Requirements
 
-- **[mpv](https://mpv.io)** — playback backend (required). For **video mode** (`ctrl+v`) you need a normal mpv **with video output** and a graphical session (X11/Wayland); on a headless server only audio plays. `ffmpeg` is recommended so mpv can handle more formats.
-- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** — YouTube search & stream resolve (optional but recommended)
-- Optional: a Navidrome (or Subsonic) server
-- **Go 1.22+** if building from source
+- **[mpv](https://mpv.io)** — playback backend (required). Video mode (`ctrl+v`) plays YouTube in an mpv window and needs a graphical session; on a headless host only audio plays.
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** — YouTube search and stream resolve.
+- **[ffmpeg](https://ffmpeg.org)** — format handling for mpv/yt-dlp.
+- **Apple Music** — a subscription and a Chromium-family browser with Widevine: Google Chrome, Brave, or a branded Chromium build. Set `AMTUI_CHROME` to point at a specific browser binary. Apple audio plays as **AAC 256** because Widevine will not open FairPlay.
+- **Go 1.26.4+** if building from source.
 
 ## Install
 
@@ -94,10 +75,193 @@ sudo make install
 ./minitone
 ```
 
+## Apple Music
+
+Apple Music is a source alongside the others: catalogue, account playlists, liked songs, and generated lists are fetched through MusicKit inside a hidden Chromium window driven over CDP. Nothing is decrypted or downloaded.
+
+First-time setup:
+
+```bash
+minitone --apple-login
+```
+
+The command connects the engine and, if there is no valid session, opens a visible `music.apple.com` window so you can sign in. The session lives in its own Chromium profile at `~/.config/minitone/apple` (override with `apple_profile`). `ctrl+a` starts the same connection flow from inside the TUI.
+
+**One process owns the Apple profile.** Do not run two `minitone` instances against the same profile, and stop `minitone` before running `cmd/apple-probe`; two Chromium instances fight over the profile lock and can corrupt the session.
+
+The engine starts lazily: it is only launched on the first Apple tab, search, or playback. That first connection can take up to 30 seconds.
+
+If the UI says **`Apple Music is not connected`**, press `ctrl+a` (or run `minitone --apple-login`) to connect, then `r` to retry the failed action. Check that no other process is using the profile and that `apple_music` is `true`.
+
+## Usage
+
+```bash
+minitone
+minitone --version
+minitone --help
+```
+
+### Layout
+
+The screen has five zones plus the footer:
+
+1. **Header** — app/source status and context.
+2. **Tabs** — the ten tabs on one row (or a compact current-tab indicator on narrow terminals).
+3. **Filter** — the single search/filter box.
+4. **Body** — the active tab's list, collection, artist page, grid, or overlay panel.
+5. **Player** — a fixed 3-row bar, or the expanded 11-row player (`ctrl+b` / `ctrl+x`) when the terminal is at least 72×20; on compact terminals it drops to 2 rows.
+6. **Footer** — context-sensitive key hints, trimmed as whole units.
+
+### Tabs
+
+| Key | Tab | What it is |
+|-----|-----|------------|
+| `1` | Todo | unified search across sources; Apple grouped results appear first |
+| `2` | Songs | Apple Music songs |
+| `3` | Albums | Apple Music albums |
+| `4` | Artists | Apple Music artists |
+| `5` | Playlists | Apple Music account playlists |
+| `6` | Liked | Apple Music liked songs |
+| `7` | Nuevo | Apple Music new releases |
+| `8` | Cola | the queue, in play order |
+| `9` | Favs | favorites |
+| `0` | Hist | play history |
+
+Digits jump to tabs while the list has focus and no panel is open. `tab` / `shift+tab` switch focus between the filter and the list.
+
+### One search
+
+There is one filter. On **Todo** it runs a unified search and shows Apple's results in four sections — **Discos**, **Artistas**, **Playlists**, **Canciones** — above the results from the other sources. Results stream in per source, so a slow source never blocks the others. On the Apple shelves the same text refreshes the catalogue; on the local tabs (queue, favorites, history) it filters the loaded list in memory.
+
+Prefix the query to restrict it to one source (a prefix always wins over `default_source`):
+
+```text
+/search term          all sources
+/all term             all sources
+/youtube term         YouTube only (alias: /yt)
+/radio term           Radio Browser only
+/navidrome term       Navidrome/Subsonic only (aliases: /nav, /subsonic)
+/local term           local library only (aliases: /library, /lib)
+/apple term           Apple Music only (alias: /am)
+/fav term             favorites only
+```
+
+`default_source` defaults to **`apple`**, so a plain Todo search only hits Apple until you set `"default_source": "all"` or use a prefix.
+
+### Enter and esc
+
+- On an album or playlist row, `enter` opens its track list in place. On an Apple artist row it opens the artist page (`Temas` then `Discos`); on a non-Apple artist row it searches the Artists tab by name.
+- Inside an opened album or playlist, `enter` plays the collection from the selected track and **replaces the queue** with that collection, starting at that track.
+- A single-track collection and a loose song result are **added** to the queue without clearing what is already there.
+- In the playlists panel, `enter` first drills into the playlist; `enter` on a track then replaces the queue and starts at that track.
+- `esc` goes back one level: closes an error, a panel, an opened album/playlist, or an artist page. With nothing open it moves focus between filter and list without clearing the query.
+
+### Cover grid
+
+The Albums, Playlists, and Artists shelves can be shown as a cover grid (braille art in 3, 2, or 1 columns depending on width; entries without art show a text placeholder). The grid command has no default key binding in the main list: open the help menu (`?`) and run **`grilla de carátulas`**.
+
+### Autoplay
+
+With `"autoplay": true` (default), when the queue has at most two tracks left and repeat is off, minitone asks the current source for up to eight more tracks by the same artist (falling back to the title) in the background. It skips tracks already queued or played, tries once per track, and starts the first new track if the queue had already run dry. Disable it with `"autoplay": false`. Status messages are `cargando más temas…` while it fetches; if nothing is available the queue reports `no quedan temas` (with `autoplay está apagado (autoplay: true)` when disabled, or `agregá con ctrl+n o buscá otro artista` when enabled).
+
+### Playlists
+
+`ctrl+p` opens your playlists panel. On first run, `taste_genres` and `taste_artists` seed auto playlists (one per genre/artist plus `✨ Novedades semanales`); auto playlists older than `weekly_refresh_days` refresh in the background via YouTube. Inside the panel: `enter` open/play, `a` enqueue, `A` enqueue all, `f` favorite, `d` remove, `r` refresh one, `R` refresh all, `esc` back. Import a public YouTube playlist with:
+
+```bash
+minitone --import-playlist <youtube-playlist-URL> [name]
+```
+
+### Themes
+
+`terminal`, `fallout`, `tokyonight`, `everforest`, `catppuccin`, `gruvbox`, `nord`, `kanagawa`, `dracula`, `monochrome`, `amber`.
+
+### Equalizer
+
+`ctrl+e` opens a 10-band EQ (32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 Hz) plus preamp, applied to both mpv and MusicKit. Presets: `flat`, `rock`, `pop`, `jazz`, `classical`, `electronic`, `acoustic`, `vocal`, `bass boost`, `bass reducer`, `treble boost`, `loudness`. Adjusting a band switches the preset to `custom`; `enter` applies and persists the EQ to `config.json`.
+
+### Sources panel
+
+`ctrl+g` opens the one configuration panel. It lists YouTube, Radio Browser, Navidrome, local library, and Apple Music statuses, and edits `navidrome_url`, `navidrome_user`, `navidrome_pass`, and `library_paths` (colon-separated). `enter` on a field edits it, `enter` again saves, `esc` cancels; `ctrl+a` connects Apple.
+
+### Big player
+
+`ctrl+b` or `ctrl+x` expands the player in place to 11 rows with cover, queue, and spectrum; it requires at least 72×20 (`player grande necesita 72×20` otherwise). The same keys collapse it back.
+
+## Keys
+
+**Every letter goes to the filter.** In the main list there are no bare-letter commands; the only letter exceptions are `q` (quit from the list or an empty filter; once a query exists it is a letter) and `g`/`G` (start/end). Row actions live on chords and `*`. In a panel, the panel's own letter keys apply. `j`/`k` navigation works inside panels, not in the main list.
+
+### Transport
+
+| Key | Action |
+|-----|--------|
+| `space` | play / pause (list focus; in the filter it types a space) |
+| `>` `.` / `ctrl+→` | next track |
+| `<` `,` / `ctrl+←` | previous track |
+| `←` / `→` | seek -5 s / +5 s |
+| `shift+←` / `shift+→` | seek -30 s / +30 s |
+| `+` / `-` | volume +5 / -5 |
+| `\` | mute |
+| `ctrl+r` | cycle repeat off → all → one |
+| `ctrl+u` | toggle shuffle |
+| `ctrl+v` | video mode (YouTube in an mpv window) |
+| `ctrl+b` / `ctrl+x` | big player (needs 72×20) |
+
+Punctuation transport (`> . < , \`) only works when the list has focus; in the filter those characters are text.
+
+### Navigation
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` | move in the list |
+| `g` / `G` | first / last row |
+| `enter` | open collection/artist, or play the selected track |
+| `esc` | back one level (or switch focus filter ↔ list) |
+| `tab` / `shift+tab` | focus filter / list |
+| `1`–`9` `0` | jump to tab (list focus, no panel) |
+| `/` or any letter | focus the filter and type |
+
+### Actions
+
+| Key | Action |
+|-----|--------|
+| `ctrl+n` | enqueue selected row |
+| `ctrl+d` | remove selected row (queue removal asks for confirmation) |
+| `ctrl+o` | go to album of selected/playing track |
+| `ctrl+y` | go to artist of selected/playing track |
+| `*` | favorite selected/playing track |
+| `ctrl+j` | queue tab |
+| `ctrl+f` | favorites tab |
+| `ctrl+h` | history tab |
+| `ctrl+l` | library panel |
+| `ctrl+p` | playlists panel |
+| `ctrl+a` | connect Apple Music / sign in |
+| `ctrl+g` | sources panel |
+| `ctrl+e` | equalizer panel |
+| `ctrl+s` | rescan library |
+| `ctrl+t` | cycle theme |
+| `?` / `ctrl+k` / `ctrl+/` | help menu |
+| `q` / `ctrl+c` | quit |
+
+### Panels
+
+| Panel / context | Keys |
+|-----------------|------|
+| Any panel | `esc` back/close, `ctrl+c` quit; `↑`/`↓` or `j`/`k` move; `enter` open/play/apply/execute |
+| Queue / favorites / history | `a` enqueue, `A` add all, `f` favorite, `d` remove/forget, `J`/`K` move in queue, `X` clear queue, `p`/`n` prev/next |
+| Library | `enter` open/play, `A` enqueue all, `d` forget path, `ctrl+s` rescan, `esc` back |
+| Playlists | `enter` open/play, `a` enqueue, `A` enqueue all, `f` favorite, `d` remove, `r` refresh one, `R` refresh all, `esc` back |
+| Help | `j`/`k` move, `enter` execute command, `/` filter, `esc` clear filter / close, `q` close |
+| Sources | `j`/`k` move, `enter` edit field, `ctrl+a` connect Apple, `esc`/`ctrl+g` close; while editing: `enter` save, `esc` cancel |
+| Equalizer | `←`/`h` and `→`/`l` adjust dB, `↑`/`k` and `↓`/`j` select band, `p` next preset, `enter` apply/save, `esc`/`ctrl+e` cancel |
+| Notices | `r` retry the failed action, `esc` dismiss, `d` forget a restored session |
+
+`~/.config/minitone/config.json` can rebind actions via `keybindings`.
+
 ## Config
 
-Optional file: `~/.config/minitone/config.json` — every field has a default, so
-an empty or missing file works.
+Optional file: `~/.config/minitone/config.json` — every field has a default, so an empty or missing file works.
 
 ```json
 {
@@ -108,12 +272,18 @@ an empty or missing file works.
   "volume": 70,
   "library_paths": ["/home/you/Music"],
   "apple_music": true,
+  "apple_profile": "~/.config/minitone/apple",
   "taste_genres": ["hardcore", "uptempo"],
   "taste_artists": ["Angerfist", "Miss K8"],
   "weekly_refresh_days": 7,
   "restore_session": true,
   "default_source": "apple",
   "search_debounce_ms": 300,
+  "big_player": true,
+  "autoplay": true,
+  "eq_preset": "flat",
+  "eq_bands": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "eq_preamp": 0,
   "keybindings": { "queue": "ctrl+q" }
 }
 ```
@@ -121,23 +291,24 @@ an empty or missing file works.
 | Field | Default | Description |
 |-------|---------|-------------|
 | `navidrome_url` / `_user` / `_pass` | — | Navidrome (Subsonic) server |
-| `theme` | `terminal` | Any theme name from the list above |
+| `theme` | `terminal` | One of the themes listed under Usage |
 | `volume` | `70` | 0–100 |
-| `library_paths` | `~/Music` if present | Local library roots |
-| `apple_music` | `true` | Apple Music as a source. The browser only starts on the first Apple tab. |
-| `apple_profile` | `~/.config/minitone/apple` | Chromium profile that holds the Apple session. |
-| `taste_genres` / `taste_artists` | `["hardcore","uptempo"]` fallback | Your Apple Music reference → seeds Playlists |
-| `weekly_refresh_days` | `7` | Auto-refresh interval for playlists |
-| `restore_session` | `true` | Remember queue, position, volume, shuffle, repeat |
-| `default_source` | `apple` | Source to search on startup (`apple`, `youtube`, `radio`, `local`, `all`) |
-| `search_debounce_ms` | `300` | Keystroke debounce (100–800) |
-| `keybindings` | — | Override any action, e.g. `{"queue": "ctrl+q"}` |
+| `library_paths` | `~/Music`, `~/Música`, `~/music` if present | Local library roots |
+| `apple_music` | `true` | Apple Music as a source; the engine starts lazily |
+| `apple_profile` | `~/.config/minitone/apple` | Chromium profile for the Apple session |
+| `taste_genres` / `taste_artists` | fallback `["hardcore","uptempo"]` | Seed auto playlists and weekly discovery |
+| `weekly_refresh_days` | `7` | Auto-playlist refresh interval |
+| `restore_session` | `true` | Restore queue, position, volume, shuffle, repeat |
+| `default_source` | `apple` | Restricts plain searches; `all` searches every source; a `/prefix` wins |
+| `search_debounce_ms` | `300` | Keystroke debounce, clamped to 100–800 |
+| `big_player` | `true` | Start with the expanded 11-row player when the terminal fits (72×20) |
+| `autoplay` | `true` | Keep the queue going when it runs out |
+| `eq_preset` | `flat` | EQ preset name, or `custom` when bands were edited |
+| `eq_bands` | ten `0`s (flat) | Ten band gains in dB, -12..12 |
+| `eq_preamp` | `0` | Preamp in dB, -12..12 |
+| `keybindings` | — | Override actions, e.g. `{"queue": "ctrl+q"}` |
 
-`keybindings` accepts: `enter`, `esc`, `tab`, `play_pause`, `seek_back`,
-`seek_forward`, `volume_up`, `volume_down`, `queue`, `favorites`, `history`,
-`library`, `help`, `theme`, `video`, `repeat`, `shuffle`, `enqueue`,
-`enqueue_all`, `favorite`, `details`, `delete`, `clear_queue`, `move_up`,
-`move_down`, `next`, `prev`, `mute`, `stop`, `rescan`.
+`keybindings` accepts: `enter`, `esc`, `tab`, `play_pause`, `seek_back`, `seek_forward`, `seek_back_30`, `seek_forward_30`, `volume_up`, `volume_down`, `queue`, `favorites`, `history`, `library`, `playlists`, `help`, `help_alt`, `player_alt`, `theme`, `video`, `repeat`, `shuffle`, `enqueue`, `enqueue_all`, `queue_next`, `queue_last`, `go_album`, `go_artist`, `favorite`, `details`, `delete`, `clear_queue`, `move_up`, `move_down`, `next`, `prev`, `mute`, `stop`, `rescan`, `apple`, `player`, `sources`, `eq`.
 
 | Variable | Description |
 |----------|-------------|
@@ -145,7 +316,10 @@ an empty or missing file works.
 | `MINITONE_THEME` | Theme name |
 | `MINITONE_VOLUME` | Volume |
 | `MINITONE_RESTORE_SESSION` | `true` / `false` |
+| `MINITONE_BIG_PLAYER` | `true` / `false` |
 | `MINITONE_LIBRARY` | Extra library paths (`:`-separated) |
+| `AMTUI_CHROME` | Explicit Chromium-family browser binary for Apple Music |
+| `MINITONE_APPLE_DEBUG` | Keep the Apple browser visible with DevTools |
 
 Data files (auto-created):
 
@@ -153,263 +327,78 @@ Data files (auto-created):
 |------|---------|
 | `~/.config/minitone/favorites.json` | Favorites |
 | `~/.config/minitone/history.json` | Play history (last 200) |
-| `~/.config/minitone/session.json` | Queue, position and prefs for `restore_session` |
+| `~/.config/minitone/playlists.json` | Playlists |
+| `~/.config/minitone/session.json` | Queue, position, and prefs for `restore_session` |
+| `~/.cache/minitone/apple.log` | Apple engine diagnostics |
 
-## Troubleshooting
+## CLI
 
-minitone tells you when something is missing instead of failing silently.
-
-| Message | What to do |
-|---------|-----------|
-| `mpv not installed` | Install mpv; nothing can play without it |
-| `yt-dlp not installed` | YouTube is disabled; Radio/Navidrome/library still work |
-| `Radio unavailable` | Check your connection, then `[r] retry` |
-| `library is empty` | Set `library_paths`, then `ctrl+s` to scan |
-| `mpv could not open …` | The stream or file is gone; `[n]` skips to the next track |
-| `Navidrome is not configured` | Set the `navidrome_*` fields |
-
-The status line always names the problem and the next key to press; the player
-bar shows the real mpv state (including `loading` and `paused`), never just the
-last command you sent.
-
-## Usage
+Control subcommands talk to an already-running TUI over a newline-delimited JSON Unix socket. They never start the TUI; if no instance is running they fail with `no running minitone instance`.
 
 ```bash
-minitone
+minitone play <search>       # play the best match
+minitone search <search>     # print results (up to 40)
+minitone queue <search>      # append the best match to the queue
+minitone status [--json]     # show what is playing
+minitone next                # advance the queue
+minitone prev                # previous track / restart
+minitone pause               # toggle pause
+```
+
+`--json` (or `-json`) is accepted anywhere and prints the raw response. `play`, `search`, and `queue` accept a `/source` prefix like the TUI filter; search-backed commands wait up to 15 s, the rest 3 s. The socket lives at `$XDG_RUNTIME_DIR/minitone.sock`, falling back to `$TMPDIR/minitone-<uid>.sock`. Exit codes: `0` success, `1` command failed or no instance, `2` invalid arguments.
+
+Other flags:
+
+```bash
+minitone --apple-login
+minitone --import-playlist <youtube-URL> [name]
 minitone --version
 minitone --help
+minitone --screenshot <scenario> [w] [h] [theme]
+minitone --list-screenshots
 ```
-
-Type to search. Results stream in **per source**, so a slow source never blocks
-the others.
-
-### One pane, tabs on top
-
-There is one list. Everything else — the queue, your favourites, Apple's
-shelves — is a tab beside it, reached by a digit or with `tab` and left the same
-way. That is deliberate: a second permanent pane costs rows every moment nobody
-is reading it, and it asks a question on every keystroke — *which pane am I in?*
-With one list there is nothing to guess.
-
-| Tab | What it is |
-|-----|------------|
-| `1` Todo | every source: YouTube, radio, Navidrome, local, Apple |
-| `2` Songs · `3` Albums · `4` Artists | Apple Music catalogue search |
-| `5` Playlists · `6` Liked · `7` Nuevo | Apple Music, your account |
-| `8` Cola | the queue, in play order |
-| `9` Favs · `0` Hist | favourites and history |
-
-`enter` on an album or a playlist opens its track list; `esc` goes back one step.
-
-### The filter is the only mode
-
-`/` — or simply typing — puts the caret in the filter at the top. `esc` takes it
-out without losing what you wrote. Nothing needs to be switched: the same box
-searches when the tab is Todo and narrows an already-loaded list on the other
-tabs.
-
-### Search prefixes
-
-Restrict a query to one source without touching the selector:
-
-```text
-/search term          all sources
-/youtube term         YouTube only
-/radio term           Radio Browser only
-/navidrome term       Navidrome only
-/local term           local library only
-/fav term             favorites only
-```
-
-### Keys
-
-`enter` opens or plays · `esc` goes back one step · `?` lists everything.
-
-**Moving**
-
-| Key | Action |
-|-----|--------|
-| `j` `k` `↑` `↓` | move in the list |
-| `tab` / `shift+tab` | next / previous tab |
-| `1` … `9` `0` | jump to a tab |
-| `/` or any letter | put the caret in the filter |
-| `enter` | play the row, or open the album / playlist / artist |
-| `esc` | leave the filter · close a collection · close an overlay |
-
-**Playback** (works from the list)
-
-| Key | Action |
-|-----|--------|
-| `space` `x` `c` | play / pause |
-| `z` / `b` | previous / next track |
-| `n` / `p` | next / previous too |
-| `←` / `→` | seek ∓5s |
-| `+` / `-` | volume |
-| `m` | mute |
-| `v` | stop |
-| `a` / `A` | queue the row / queue the whole list |
-| `f` | favourite |
-| `d` | remove the row from the list you are looking at |
-| `X` | clear the queue |
-
-**App**
-
-| Key | Action |
-|-----|--------|
-| `ctrl+a` | connect Apple Music / sign in |
-| `ctrl+b` | grow the player in place (cover, queue, spectrum) |
-| `ctrl+l` / `ctrl+p` | local library / playlists |
-| `ctrl+s` | rescan the library |
-| `ctrl+t` | cycle theme |
-| `ctrl+v` | video mode (YouTube in an mpv window) |
-| `?` | help |
-| `q` / `ctrl+c` | quit |
-
-`~/.config/minitone/config.json` can rebind most of them under `keybindings`.
-
-### Apple Music
-
-Apple Music is a first-class source: the catalogue, your library, your playlists
-and Apple's own generated lists, all searchable from the same box.
-
-How it works, because it is unusual: Apple's full tracks are HLS encrypted with
-Widevine, and on Linux the only Widevine CDM ships inside Chromium. So playback
-happens inside a **hidden Chromium** running `music.apple.com`, driven through
-MusicKit; minitone owns the queue and the interface, Apple's player owns the
-audio. Nothing is decrypted or downloaded — it is the licensed web player with a
-terminal face.
-
-First run: `ctrl+a` (or `minitone --apple-login`) connects and, if there is no
-session yet, opens a visible window to sign in. The session lives in its own
-Chromium profile at `~/.config/minitone/apple`, so it is not shared with any
-other client. The engine starts lazily: if you never open an Apple tab, no
-browser is launched.
-
-### Playlists (taste + weekly discovery)
-
-`ctrl+p` opens your playlists. Each one is a list of YouTube-resolved tracks,
-so playback is instant — no per-track search at play time.
-
-- **Taste profile** (`config.json`): `taste_genres` + `taste_artists` describe
-  what you like (e.g. your Apple Music reference: hardcore, uptempo,
-  Angerfist, Miss K8…). On first run minitone seeds one playlist per
-  genre/artist plus `✨ Novedades semanales`.
-- **Weekly refresh**: auto playlists older than `weekly_refresh_days`
-  (default 7) refill in the background at startup via YouTube search.
-  Inside the panel: `r` refreshes one, `R` refreshes all.
-- **Import a public YouTube playlist**:
-  `minitone --import-playlist <URL> [name]`
-  (private/liked lists need `cookies.txt` in yt-dlp — planned).
-
-Inside playlists: `enter` open/play · `a` enqueue · `A` enqueue all ·
-`f` favorite · `d` remove · `esc` back.
-
-### Themes
-
-`terminal`, `fallout`, `tokyonight`, `everforest`, `catppuccin`, `gruvbox`,
-`nord`, `kanagawa`, `dracula`, `monochrome`, `amber`
 
 ## Screenshots
 
-<p align="center">
-  <img src="assets/screenshot-welcome.png" width="400" alt="welcome"/>
-  <img src="assets/screenshot-search.png" width="400" alt="search"/>
-</p>
-<p align="center">
-  <img src="assets/screenshot-playing.png" width="400" alt="now playing"/>
-  <img src="assets/screenshot-queue.png" width="400" alt="queue"/>
-</p>
-<p align="center">
-  <img src="assets/screenshot-favorites.png" width="400" alt="favorites"/>
-  <img src="assets/screenshot-library.png" width="400" alt="local library"/>
-</p>
-<p align="center">
-  <img src="assets/screenshot-history.png" width="400" alt="history"/>
-  <img src="assets/screenshot-video.png" width="400" alt="video mode"/>
-</p>
+Screenshots of the current UI are pending; regenerate them with `minitone --screenshot <scenario> [w] [h] [theme]` (scenarios are listed by `minitone --list-screenshots`).
 
-## Develop
+## Development
 
 ```bash
-make test          # all tests
-make test-race     # tests with the race detector
-make test-short    # skip live network
-make vet
-make build
-make package       # tarball + deb → dist/
-make release       # test + vet + package
-```
-
-Render any UI state without touching mpv — useful for checking a layout:
-
-```bash
+make build                         # ./minitone, version stamped via -ldflags
+go test ./...                      # test suite
 go run ./cmd/minitone --screenshot <scenario> [w] [h] [theme]
-# scenarios: welcome search playing queue favorites history
-#            library details help video searching error compact narrow
+go run ./cmd/minitone --list-screenshots
+go run ./cmd/apple-probe -q "daft punk" -groups
 ```
 
-## Architecture
+The probe needs `minitone` stopped — same Apple profile, one owner. See `.opencode/skills/minitone/SKILL.md` for the layout/keymap rules, package map, commands, timeouts, and recipes. `TestViewNeverOverflows` renders every screenshot scenario at 40x12 through 200x50 and is the acceptance gate for layout changes.
 
-```
-cmd/minitone          entrypoint
-internal/
-  app/                wires player, sources, search, store, UI
-  config/             config.json + env
-  player/             mpv IPC backend (states, load confirmation, cleanup)
-  queue/              shuffle / repeat / reorder / snapshot
-  search/             streaming multi-source search + fuzzy rank
-  store/              favorites + history + session (JSON)
-  source/
-    youtube/          yt-dlp
-    radio/            Radio Browser API
-    navidrome/        Subsonic wrapper
-    library/          local filesystem scan + browse index
-  subsonic/           Subsonic REST client
-  ui/                 Bubble Tea TUI
-    model.go          state (search, focus, panels, library)
-    handle.go         the single key dispatcher
-    update.go         message handling, search merge, playback
-    view.go           layout: header, sources, search, body, player
-    panels.go         queue / favorites / history / library / help overlays
-    keys.go           keymap + contextual hints + help table
-    notice.go         actionable status messages
-  events/             event bus
-  models/             Song types
-  utils/              debounce, duration
-packaging/
-  aur/                PKGBUILD (+ bin)
-  README.md           packaging docs
-scripts/build-deb.sh  Debian package builder
-```
+## Troubleshooting
 
-Design notes:
-
-- **One key dispatcher.** Context decides meaning; there is no second,
-  unreachable switch.
-- **State streams per source.** `search.Manager` emits an event per source as
-  it finishes, guarded by a generation check so a stale query can never
-  overwrite a newer one. UI never calls mpv, yt-dlp or HTTP itself.
-- **The player bar shows real state.** `player.Player` only reports
-  `playing`/`paused` once mpv says so; a load that never starts is confirmed
-  over IPC and surfaced as an error.
+| Message / problem | What to do |
+|-------------------|------------|
+| `mpv not installed` | Install mpv; nothing can play without it |
+| `yt-dlp not installed` | YouTube is disabled; Radio Browser, Navidrome, local library, and Apple still work |
+| `Radio unavailable` | Check your connection, then `r` to retry |
+| `library is empty` | Set `library_paths` (or `ctrl+g`), then `ctrl+s` to scan |
+| `mpv could not open …` | The stream or file is gone; move to the next track |
+| `Navidrome is not configured` | Set `navidrome_url`, `navidrome_user`, `navidrome_pass` (or use `ctrl+g`) |
+| `Apple Music is not connected` | Run `minitone --apple-login` or press `ctrl+a`, then `r` to retry; ensure `apple_music` is `true` |
+| Apple profile in use / connection fails | Only one process may own `~/.config/minitone/apple`; stop other `minitone` instances or `apple-probe` before connecting |
+| Apple signs in but will not play | Install a Chromium-family browser with Widevine (Chrome, Brave, branded Chromium), or point `AMTUI_CHROME` at one; Apple audio is AAC 256 because Widevine cannot open FairPlay |
+| `no quedan temas` after autoplay | Autoplay is off (`"autoplay": true`) or the source returned nothing new; enqueue with `ctrl+n` or search another artist |
+| `no running minitone instance` from CLI | Start `minitone` first, then rerun the control command |
+| Cover grid seems to have no key | It has no default key in the main list; open `?` and run `grilla de carátulas` on Albums, Playlists, or Artists |
+| `player grande necesita 72×20` | Enlarge the terminal to at least 72 columns × 20 rows |
 
 ## Legal / Disclaimer
 
-`minitone` is **not** affiliated with, endorsed by, or sponsored by YouTube,
-Google, or any music service. It is a personal, open-source tool for playing
-audio you have the right to access.
+`minitone` is **not** affiliated with, endorsed by, or sponsored by YouTube, Google, Apple, or any music service. It is a personal, open-source tool for playing audio you have the right to access.
 
-YouTube (and other remote) playback is delegated to third-party, locally
-installed tools — `yt-dlp` for search/resolve and `mpv` for playback. `minitone`
-**does not host, copy, redistribute, or modify any copyrighted content**; it only
-builds a URL and hands it to your local player.
+YouTube (and other remote) playback is delegated to third-party, locally installed tools — `yt-dlp` for search/resolve and `mpv` for playback. `minitone` **does not host, copy, redistribute, or modify any copyrighted content**; it only builds a URL and hands it to your local player. Apple Music plays through Apple's own licensed web player in a hidden Chromium window.
 
-You are responsible for complying with the terms of service of each source and
-with the copyright laws that apply in your jurisdiction. Use at your own risk.
-
-If you prefer not to use YouTube, it is an optional dependency: the app also
-works fully with Radio Browser, a Navidrome/Subsonic server and your local
-library. You can disable it by leaving `yt-dlp` uninstalled.
+You are responsible for complying with the terms of service of each source and with the copyright laws that apply in your jurisdiction. Use at your own risk.
 
 ## License
 
