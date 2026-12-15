@@ -78,7 +78,7 @@ go run ./cmd/apple-probe -play <catalogue-id>      # play, then watch state
 
 ## Version
 
-`VERSION := 0.4.0` in the `Makefile` and `var Version = "0.4.0"` in
+`VERSION := 0.5.0` in the `Makefile` and `var Version = "0.5.0"` in
 `internal/app/app.go`. Bump both or `--version` lies.
 
 ## Screenshot scenarios (30, `ui.Scenarios`)

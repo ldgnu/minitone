@@ -2,7 +2,7 @@
 # Build a .deb package for minitone (no external tooling beyond dpkg-deb/ar).
 set -euo pipefail
 
-VERSION="${1:-0.2.0}"
+VERSION="${1:-0.5.0}"
 ARCH="${2:-amd64}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="${ROOT}/dist"

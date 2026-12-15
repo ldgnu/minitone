@@ -29,7 +29,7 @@ import (
 )
 
 // Version is set at link time via -ldflags "-X ...Version=x.y.z"
-var Version = "0.4.0"
+var Version = "0.5.0"
 
 type App struct {
 	cfg    *config.Config
