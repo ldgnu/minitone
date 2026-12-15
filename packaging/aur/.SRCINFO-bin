@@ -1,6 +1,6 @@
 pkgbase = minitone-bin
-	pkgdesc = TUI music player for YouTube, Radio Browser, Navidrome and local files (prebuilt)
-	pkgver = 0.4.0
+	pkgdesc = TUI music player for YouTube, radio, Navidrome, local and Apple Music (prebuilt)
+	pkgver = 0.5.0
 	pkgrel = 1
 	url = https://github.com/ldgnu/minitone
 	arch = x86_64
@@ -8,11 +8,14 @@ pkgbase = minitone-bin
 	license = MIT
 	depends = mpv
 	optdepends = yt-dlp: YouTube search and stream resolve
+	optdepends = ffmpeg: extra format support for mpv
+	optdepends = chromium: Apple Music playback (hidden Chromium driven over CDP)
+	optdepends = google-chrome: Apple Music playback, alternative to chromium
 	provides = minitone
 	conflicts = minitone
-	source_x86_64 = minitone-0.4.0-linux-amd64.tar.gz::https://github.com/ldgnu/minitone/releases/download/v0.4.0/minitone-0.4.0-linux-amd64.tar.gz
+	source_x86_64 = minitone-0.5.0-linux-amd64.tar.gz::https://github.com/ldgnu/minitone/releases/download/v0.5.0/minitone-0.5.0-linux-amd64.tar.gz
 	sha256sums_x86_64 = SKIP
-	source_aarch64 = minitone-0.4.0-linux-arm64.tar.gz::https://github.com/ldgnu/minitone/releases/download/v0.4.0/minitone-0.4.0-linux-arm64.tar.gz
+	source_aarch64 = minitone-0.5.0-linux-arm64.tar.gz::https://github.com/ldgnu/minitone/releases/download/v0.5.0/minitone-0.5.0-linux-arm64.tar.gz
 	sha256sums_aarch64 = SKIP
 
 pkgname = minitone-bin
