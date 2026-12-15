@@ -1,10 +1,31 @@
 # minitone ♪
 
+[![Release](https://img.shields.io/github/v/release/ldgnu/minitone?style=flat-square)](https://github.com/ldgnu/minitone/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![Go 1.26](https://img.shields.io/badge/Go-1.26.4%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![AUR minitone](https://img.shields.io/aur/version/minitone?style=flat-square&label=AUR%20minitone)](https://aur.archlinux.org/packages/minitone)
+[![AUR minitone-bin](https://img.shields.io/aur/version/minitone-bin?style=flat-square&label=AUR%20minitone-bin)](https://aur.archlinux.org/packages/minitone-bin)
+[![Last commit](https://img.shields.io/github/last-commit/ldgnu/minitone?style=flat-square)](https://github.com/ldgnu/minitone/commits/master)
+
 <p align="center">
   <img src="assets/banner.png" alt="minitone banner" width="720"/>
 </p>
 
 A single-binary Go TUI music player for **YouTube**, **Radio Browser**, **Navidrome/Subsonic**, a **local library**, **favorites**, **playlists**, and **Apple Music**. Built with bubbletea v1.3.10 + lipgloss v1.1.0, with no `charmbracelet/bubbles`.
+
+## Contents
+
+- [Requirements](#requirements)
+- [Install](#install)
+- [Apple Music](#apple-music)
+- [Usage](#usage)
+- [Keys](#keys)
+- [Config](#config)
+- [CLI](#cli)
+- [Screenshots](#screenshots)
+- [Development](#development)
+- [Troubleshooting](#troubleshooting)
+- [License](#license)
 
 ## Requirements
 
@@ -377,7 +398,16 @@ minitone --list-screenshots
 
 ## Screenshots
 
-Screenshots of the current UI are pending; regenerate them with `minitone --screenshot <scenario> [w] [h] [theme]` (scenarios are listed by `minitone --list-screenshots`).
+|  |  |
+| :---: | :---: |
+| ![Search](assets/screenshot-search.png) | ![Big player](assets/screenshot-playing.png) |
+| **Search** — one filter across every source | **Big player** — cover, queue, and spectrum |
+| ![Cover grid](assets/screenshot-covers.png) | ![Artist page](assets/screenshot-artist-page.png) |
+| **Cover grid** — braille artwork on the catalogue shelves | **Artist page** — songs and albums opened in place |
+| ![Equalizer](assets/screenshot-eq.png) | ![Help](assets/screenshot-help.png) |
+| **Equalizer** — 10 bands and preamp | **Help** — every command in one menu |
+
+Regenerate them with `scripts/render-screenshots.sh` (or one scenario with `minitone --screenshot <scenario> [w] [h] [theme]`; `minitone --list-screenshots` lists them). The script pipes the ANSI frame through `scripts/ansi2svg.py` and `rsvg-convert`.
 
 ## Development
 
@@ -386,6 +416,7 @@ make build                         # ./minitone, version stamped via -ldflags
 go test ./...                      # test suite
 go run ./cmd/minitone --screenshot <scenario> [w] [h] [theme]
 go run ./cmd/minitone --list-screenshots
+scripts/render-screenshots.sh      # refresh the README PNGs (needs rsvg-convert)
 go run ./cmd/apple-probe -q "daft punk" -groups
 ```
 
