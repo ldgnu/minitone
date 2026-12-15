@@ -131,8 +131,11 @@ make tarball
 
 ## RPM
 
-`packaging/rpm/minitone.spec` is the Fedora/openSUSE spec. It was not part of
-the 0.5.0 pass: `Version:` there is still `0.2.5`, so bump it before building.
+`packaging/rpm/minitone.spec` is the Fedora/openSUSE spec, at `Version: 0.5.0`.
+It points at the `v0.5.0` GitHub tarball and recommends `yt-dlp` and
+`google-chrome-stable` (Apple Music needs Widevine). Build it on a Fedora with
+Go 1.26.4+ (`rpmbuild -ba packaging/rpm/minitone.spec`). Not built in this
+repo's 0.5.0 pass: `rpmbuild` was not available on the build host.
 
 ## Release checklist
 

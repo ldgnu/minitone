@@ -45,6 +45,23 @@ sudo dpkg -i dist/minitone_*.deb
 
 See [`packaging/README.md`](packaging/README.md).
 
+### Fedora
+
+```bash
+# dependencies
+sudo dnf install mpv yt-dlp ffmpeg-free   # full ffmpeg comes from RPM Fusion if needed
+# binary (no build)
+curl -fsSL https://raw.githubusercontent.com/ldgnu/minitone/master/scripts/install.sh | sh
+# or the RPM (after packaging):
+sudo dnf install ./minitone-0.5.0-1.fc*.x86_64.rpm
+```
+
+The spec lives in [`packaging/rpm/minitone.spec`](packaging/rpm/minitone.spec); it needs Go 1.26.4+ to build, so on a stable Fedora without that toolchain use the prebuilt binary, the installer or the AppImage instead.
+
+**Apple Music on Fedora:** Fedora's Chromium does not ship Widevine. Install `google-chrome-stable` from Google's official RPM repository and then run `minitone --apple-login` once (see [Apple Music](#apple-music)); alternatively point `AMTUI_CHROME` at another Widevine-capable Chromium build.
+
+**AppImage:** if FUSE is not installed, run `sudo dnf install fuse-libs`, or launch the AppImage with `--appimage-extract-and-run`.
+
 ### go install
 
 ```bash

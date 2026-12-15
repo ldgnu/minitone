@@ -1,22 +1,32 @@
 Name:           minitone
-Version:        0.2.5
+Version:        0.5.0
 Release:        1%{?dist}
-Summary:        TUI music player for YouTube, Radio Browser, Navidrome and local files
+Summary:        TUI music player for YouTube, Radio Browser, Navidrome, local files and Apple Music
 %global debug_package %{nil}
 
 License:        MIT
 URL:            https://github.com/ldgnu/minitone
-Source0:        %{name}-%{version}.tar.gz
+# The downloaded tarball is named minitone-%{version}.tar.gz, so
+# %setup -q -n minitone-%{version} finds the extracted directory.
+Source0:        https://github.com/ldgnu/minitone/archive/refs/tags/v%{version}.tar.gz
 
-BuildRequires:  golang >= 1.22
+# go.mod requires golang 1.26.4; Fedora stable may still ship an older
+# toolchain, so build on a release that has it (or with an updated golang).
+BuildRequires:  golang >= 1.26.4
 Requires:       mpv
 Recommends:     yt-dlp
+# Apple Music needs a Chromium with Widevine; Fedora's Chromium lacks it,
+# so Google Chrome is recommended (or set AMTUI_CHROME to another browser).
+Recommends:     google-chrome-stable
 
 %description
-minitone is a terminal music player that searches and plays from YouTube,
-Radio Browser, Navidrome (Subsonic), your local library and favorites.
-Playback is handled by mpv. Fuzzy search, multiple themes, queue with
-shuffle/repeat, and favorites/history panels.
+minitone is a single-binary terminal music player with a unified search
+across YouTube, Radio Browser, Navidrome (Subsonic), a local library,
+favorites and Apple Music. It exposes Apple Music catalogue, playlists and
+liked songs through MusicKit in a hidden Chromium over CDP (AAC 256), and
+plays everything else through mpv. Includes fuzzy search, multiple themes,
+a queue with shuffle/repeat, autoplay, playlists, history, an equalizer
+and a cover grid.
 
 %prep
 %setup -q -n %{name}-%{version}
@@ -37,6 +47,11 @@ install -Dm644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 %{_datadir}/licenses/%{name}/LICENSE
 
 %changelog
+* Mon Dec 14 2026 ldgnu <ldgnu@users.noreply.github.com> - 0.5.0-1
+- Apple Music source (MusicKit through hidden Chromium/CDP, AAC 256)
+- single-binary TUI with unified search, playlists, EQ, cover grid and
+  big player
+- refresh summary, description, Source0 and dependencies for 0.5.0
 * Fri Jul 10 2026 ldgnu <ldgnu@users.noreply.github.com> - 0.2.5-1
 - action shortcuts moved to Ctrl (ctrl+t theme, ctrl+f fav, ctrl+h hist,
   ctrl+j queue, ctrl+s stop, ctrl+n/p next/prev, ctrl+m mute, ctrl+r repeat,
