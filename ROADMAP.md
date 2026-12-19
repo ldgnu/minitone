@@ -20,16 +20,16 @@
 ## Planned (wanted, not done yet)
 
 - [ ] Apple "love"/ratings (`PUT /v1/me/ratings/songs/{id}`) so `*` also hearts in Apple (today local favorite only).
-- [ ] Apple library writes: add/remove songs, albums, playlists.
-- [ ] Apple playlist CRUD: create, add/remove tracks (renaming is undocumented — verify first).
+- [ ] Apple library writes: add/remove songs, albums, playlists. (#3)
+- [ ] Apple playlist CRUD: create, add/remove tracks (renaming is undocumented — verify first). (#4)
 - [ ] Lyrics (TTML from `/v1/catalog/{sf}/songs/{id}/lyrics` or MusicKit equivalent).
 - [ ] Charts, heavy rotation, full recently-played history (beyond the 10-item endpoint cap; the engine already fetches `/v1/me/recent/played` at limit 10 but the UI does not expose it).
 - [ ] Apple Music radio/stations (`ra.` ids, Apple Music 1).
-- [ ] Search suggestions/hints.
+- [ ] Search suggestions/hints. (#8)
 - [ ] Expanded autoplay: `Remaining()` in the queue so shuffle/repeat are handled exactly; verify Apple recommendations against a real session.
 - [ ] Fix: enqueueing an album/playlist row should expand it into its tracks instead of passing `kind: album` to MusicKit.
 - [ ] Restore direct queue-reorder keys: `J/K` do not work in the main list because every letter is typed as text; queue reordering is currently only reachable from the command menu.
-- [ ] Gentle UX: keymap parity with cliamp's focus cycling (player controls on Tab) — optional.
+- [ ] Gentle UX: keymap parity with cliamp's focus cycling (player controls on Tab) — optional. (#12)
 
 ## Out of scope (decided)
 
