@@ -19,7 +19,7 @@
 
 ## Planned (wanted, not done yet)
 
-- [ ] Apple "love"/ratings (`PUT /v1/me/ratings/songs/{id}`) so `*` also hearts in Apple (today local favorite only).
+- [ ] Apple "love"/ratings (`PUT /v1/me/ratings/songs/{id}`) so `*` also hearts in Apple (today local favorite only). (#2)
 - [ ] Apple library writes: add/remove songs, albums, playlists. (#3)
 - [ ] Apple playlist CRUD: create, add/remove tracks (renaming is undocumented — verify first). (#4)
 - [ ] Lyrics (TTML from `/v1/catalog/{sf}/songs/{id}/lyrics` or MusicKit equivalent). (#5)
